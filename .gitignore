@@ -1,0 +1,12 @@
+# Rust build artifacts
+/src-tauri/target/
+/tools/icongen/target/
+
+# Working screenshots (release ones live in docs/screenshots)
+/shots/
+
+# Release artifacts
+/dist/
+
+# Misc
+*.log

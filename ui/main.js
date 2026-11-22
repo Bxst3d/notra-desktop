@@ -1,0 +1,503 @@
+/* Заметки — UI logic. Storage commands live in Rust; this file only edits, filters and renders. */
+
+const { invoke } = window.__TAURI__.core;
+const appWindow = window.__TAURI__.window.getCurrentWindow();
+
+const $ = (id) => document.getElementById(id);
+const listEl = $('note-list');
+
+let notes = [];
+let currentId = null;
+let query = '';
+let saveTimer = null;
+let dirty = false;
+
+/* ---------- helpers ---------- */
+
+function noteById(id) {
+  return notes.find((n) => n.id === id);
+}
+
+function noteTitle(n) {
+  if (n.title.trim()) return n.title.trim();
+  const first = n.body.trim().split('\n')[0].trim();
+  return first ? first.slice(0, 60) : 'Новая заметка';
+}
+
+function preview(n) {
+  const t = n.body.trim().replace(/\s+/g, ' ');
+  if (n.title.trim() && n.body.trim().startsWith(n.title.trim())) {
+    return t.slice(n.title.trim().length, 140).trim();
+  }
+  return t.slice(0, 140);
+}
+
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Сегодня ${hm}`;
+  if (d.toDateString() === yest.toDateString()) return `Вчера ${hm}`;
+  if (d.getFullYear() === now.getFullYear())
+    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function filteredNotes() {
+  if (!query) return notes;
+  const q = query.toLowerCase();
+  return notes.filter((n) => `${n.title} ${n.body}`.toLowerCase().includes(q));
+}
+
+/* ---------- rendering ---------- */
+
+function renderList() {
+  const filtered = filteredNotes();
+  const pinned = !query ? filtered.filter((n) => n.pinned) : [];
+  const rest = !query ? filtered.filter((n) => !n.pinned) : filtered;
+
+  listEl.innerHTML = '';
+  const frag = document.createDocumentFragment();
+
+  const addSection = (label) => {
+    const d = document.createElement('div');
+    d.className = 'list-section';
+    d.textContent = label;
+    frag.appendChild(d);
+  };
+
+  const addItem = (n) => {
+    const div = document.createElement('div');
+    div.className = 'note-item' + (n.id === currentId ? ' selected' : '');
+    div.dataset.id = n.id;
+    div.setAttribute('role', 'option');
+    div.innerHTML =
+      '<div class="row1"><span class="n-title"></span><span class="n-date"></span></div><div class="n-preview"></div>';
+    div.querySelector('.n-title').textContent = noteTitle(n);
+    div.querySelector('.n-date').textContent = fmtDate(n.updated);
+    div.querySelector('.n-preview').textContent = preview(n);
+    frag.appendChild(div);
+  };
+
+  if (pinned.length) {
+    addSection('Закреплённые');
+    pinned.forEach(addItem);
+  }
+  rest.forEach(addItem);
+
+  listEl.appendChild(frag);
+  $('list-count').textContent = filtered.length ? String(filtered.length) : '';
+  $('list-empty').hidden = filtered.length > 0;
+  $('list-empty').querySelector('p').textContent =
+    query && !filtered.length ? 'Ничего не найдено' : 'Нет заметок';
+}
+
+function updateButtons() {
+  const n = currentId ? noteById(currentId) : null;
+  $('btn-pin').disabled = $('btn-delete').disabled = !n;
+  $('btn-pin').classList.toggle('pinned', !!(n && n.pinned));
+  $('btn-pin').title = n && n.pinned ? 'Открепить' : 'Закрепить';
+}
+
+function showEditor(show) {
+  $('editor').hidden = !show;
+  $('editor-empty').hidden = show;
+}
+
+/* ---------- selection & editing ---------- */
+
+function selectNote(id) {
+  flushSave();
+  const n = noteById(id);
+  if (!n) return;
+  currentId = id;
+  $('note-title').value = n.title;
+  $('note-body').value = n.body;
+  $('meta').textContent = fmtDate(n.updated);
+  showEditor(true);
+  updateButtons();
+
+  const inner = document.querySelector('.editor-inner');
+  inner.classList.remove('note-in');
+  void inner.offsetWidth;
+  inner.classList.add('note-in');
+
+  renderList();
+}
+
+function onEdit() {
+  if (!currentId) return;
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persist, 400);
+}
+
+async function persist() {
+  dirty = false;
+  if (!currentId) return;
+  const n = await invoke('save_note', {
+    id: currentId,
+    title: $('note-title').value,
+    body: $('note-body').value,
+  });
+  const i = notes.findIndex((x) => x.id === n.id);
+  if (i >= 0) notes[i] = n;
+  $('meta').textContent = fmtDate(n.updated);
+  renderList();
+}
+
+function flushSave() {
+  clearTimeout(saveTimer);
+  if (dirty && currentId) persist();
+  dirty = false;
+}
+
+async function newNote() {
+  flushSave();
+  const n = await invoke('create_note');
+  notes.unshift(n);
+  selectNote(n.id);
+  $('note-title').focus();
+}
+
+async function doDelete() {
+  if (!currentId) return;
+  clearTimeout(saveTimer);
+  dirty = false;
+  const removed = currentId;
+  await invoke('delete_note', { id: removed });
+  notes = notes.filter((n) => n.id !== removed);
+  currentId = null;
+  const next = filteredNotes()[0];
+  if (next) {
+    selectNote(next.id);
+  } else {
+    showEditor(false);
+    updateButtons();
+    renderList();
+  }
+}
+
+/* ---------- delete confirmation ---------- */
+
+let pendingDeleteId = null;
+
+function confirmDelete() {
+  const n = currentId ? noteById(currentId) : null;
+  if (!n) return;
+  pendingDeleteId = n.id;
+  const t = n.title.trim();
+  $('dlg-text').textContent = t
+    ? `«${t}» будет удалена безвозвратно.`
+    : 'Заметка будет удалена безвозвратно.';
+  closeMenu();
+  $('modal-overlay').hidden = false;
+  $('dlg-confirm').focus();
+}
+
+function closeDialog() {
+  $('modal-overlay').hidden = true;
+  pendingDeleteId = null;
+}
+
+$('dlg-cancel').addEventListener('click', closeDialog);
+$('dlg-confirm').addEventListener('click', async () => {
+  const id = pendingDeleteId;
+  closeDialog();
+  if (!id) return;
+  currentId = id;
+  await doDelete();
+});
+$('modal-overlay').addEventListener('pointerdown', (e) => {
+  if (e.target === $('modal-overlay')) closeDialog();
+});
+
+/* ---------- context menu ---------- */
+
+let menuEl = null;
+
+function closeMenu() {
+  if (menuEl) {
+    menuEl.remove();
+    menuEl = null;
+  }
+}
+
+function showMenu(x, y, items, opts = {}) {
+  closeMenu();
+  menuEl = document.createElement('div');
+  menuEl.className = 'ctx-menu glass' + (opts.pill ? ' pill' : '');
+  for (const it of items) {
+    if (it.sep) {
+      const s = document.createElement('div');
+      s.className = 'ctx-sep';
+      menuEl.appendChild(s);
+      continue;
+    }
+    const b = document.createElement('button');
+    b.className = 'ctx-item' + (it.danger ? ' danger' : '');
+    b.disabled = !!it.disabled;
+    if (it.ico) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'icon ctx-ico');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      for (const d of it.ico) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+      }
+      b.appendChild(svg);
+    }
+    const l = document.createElement('span');
+    l.textContent = it.label;
+    b.appendChild(l);
+    if (it.kbd) {
+      const k = document.createElement('span');
+      k.className = 'ctx-kbd';
+      k.textContent = it.kbd;
+      b.appendChild(k);
+    }
+    b.addEventListener('click', () => {
+      closeMenu();
+      it.action();
+    });
+    menuEl.appendChild(b);
+  }
+  document.body.appendChild(menuEl);
+  const r = menuEl.getBoundingClientRect();
+  menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+  menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+}
+
+async function pasteInto(field) {
+  try {
+    const text = await invoke('plugin:clipboard-manager|read_text');
+    if (!text) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    field.setRangeText(text, start, end, 'end');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  } catch (_) {
+    /* clipboard unavailable */
+  }
+}
+
+document.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (!$('modal-overlay').hidden) return;
+  const field = e.target.closest('#note-title, #note-body, #search');
+  const item = e.target.closest('.note-item');
+  if (field) {
+    const noSel = field.selectionStart === field.selectionEnd;
+    showMenu(e.clientX, e.clientY, [
+      { label: 'Вырезать', kbd: 'Ctrl+X', disabled: noSel, action: () => document.execCommand('cut') },
+      { label: 'Копировать', kbd: 'Ctrl+C', disabled: noSel, action: () => document.execCommand('copy') },
+      { label: 'Вставить', kbd: 'Ctrl+V', action: () => pasteInto(field) },
+      { sep: true },
+      { label: 'Выделить всё', kbd: 'Ctrl+A', action: () => field.select() },
+    ]);
+  } else if (item) {
+    if (item.dataset.id !== currentId) selectNote(item.dataset.id);
+    const n = noteById(item.dataset.id);
+    showMenu(e.clientX, e.clientY, [
+      { label: n && n.pinned ? 'Открепить' : 'Закрепить', action: () => togglePin() },
+      { sep: true },
+      { label: 'Удалить', danger: true, action: () => confirmDelete() },
+    ]);
+  } else if (e.target.closest('#pane-list')) {
+    showCreatePill(e.clientX, e.clientY);
+  }
+});
+
+function showCreatePill(x, y) {
+  showMenu(x, y, [
+    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
+    {
+      label: 'Вставить из буфера',
+      ico: ['M9 3h6v3H9z', 'M7 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1'],
+      action: () => pasteAsNote(),
+    },
+  ], { pill: true });
+}
+
+async function pasteAsNote() {
+  let text = '';
+  try {
+    text = (await invoke('plugin:clipboard-manager|read_text')) || '';
+  } catch (_) {
+    /* clipboard unavailable */
+  }
+  if (!text.trim()) {
+    newNote();
+    return;
+  }
+  const n = await invoke('create_note');
+  const lines = text.trim().split('\n');
+  const title = lines[0].trim().slice(0, 60);
+  const body = lines.slice(1).join('\n');
+  const saved = await invoke('save_note', { id: n.id, title, body });
+  notes.unshift(saved);
+  selectNote(saved.id);
+  const bodyEl = $('note-body');
+  bodyEl.focus();
+  bodyEl.setSelectionRange(bodyEl.value.length, bodyEl.value.length);
+}
+
+$('list-scroll').addEventListener('click', (e) => {
+  if (e.target.closest('.note-item')) return;
+  showCreatePill(e.clientX, e.clientY);
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (menuEl && !menuEl.contains(e.target)) closeMenu();
+}, true);
+
+$('list-scroll').addEventListener('scroll', closeMenu, { passive: true });
+window.addEventListener('blur', closeMenu);
+
+async function togglePin() {
+  if (!currentId) return;
+  flushSave();
+  const n = await invoke('toggle_pin', { id: currentId });
+  const i = notes.findIndex((x) => x.id === n.id);
+  if (i >= 0) notes[i] = n;
+  updateButtons();
+  renderList();
+}
+
+/* ---------- events ---------- */
+
+$('btn-close').addEventListener('click', () => appWindow.close());
+$('btn-min').addEventListener('click', () => appWindow.minimize());
+$('btn-max').addEventListener('click', () => appWindow.toggleMaximize());
+
+$('btn-new').addEventListener('click', (e) => { e.currentTarget.blur(); newNote(); });
+$('btn-create').addEventListener('click', () => newNote());
+$('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePin(); });
+$('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
+
+listEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.note-item');
+  if (!item) return;
+  if (item.dataset.id === currentId) {
+    $('note-body').focus();
+  } else {
+    selectNote(item.dataset.id);
+  }
+});
+
+$('note-title').addEventListener('input', onEdit);
+$('note-body').addEventListener('input', onEdit);
+
+$('search').addEventListener('input', (e) => {
+  query = e.target.value.trim();
+  renderList();
+});
+$('search').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const first = filteredNotes()[0];
+    if (first) selectNote(first.id);
+    e.preventDefault();
+  } else if (e.key === 'Escape') {
+    if (query) {
+      query = '';
+      e.target.value = '';
+      renderList();
+    }
+    e.target.blur();
+    e.stopPropagation();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (!$('modal-overlay').hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDialog();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      $('dlg-confirm').click();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      (document.activeElement === $('dlg-confirm') ? $('dlg-cancel') : $('dlg-confirm')).focus();
+    }
+    return;
+  }
+  if (e.key === 'Escape') closeMenu();
+
+  const inField =
+    document.activeElement === $('note-title') ||
+    document.activeElement === $('note-body') ||
+    document.activeElement === $('search');
+
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyN') {
+    e.preventDefault();
+    newNote();
+  } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') {
+    e.preventDefault();
+    $('search').focus();
+  } else if (!inField && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    const arr = filteredNotes();
+    if (!arr.length) return;
+    const idx = arr.findIndex((n) => n.id === currentId);
+    const next = Math.min(arr.length - 1, Math.max(0, idx + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (arr[next] && arr[next].id !== currentId) {
+      e.preventDefault();
+      selectNote(arr[next].id);
+    }
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave();
+});
+
+window.addEventListener('blur', flushSave);
+
+/* ---------- init ---------- */
+
+window.__uitest = (mode) => {
+  (async () => {
+    if (!notes.length) {
+      const n = await invoke('create_note');
+      notes.unshift(n);
+      renderList();
+      selectNote(n.id);
+      $('note-title').value = 'Покупки';
+      $('note-body').value = '— Кофе в зёрнах\n— Фильтр для воды';
+      renderList();
+    }
+    if (mode === 'menu') {
+      setTimeout(() => {
+        const r = listEl.querySelector('.note-item').getBoundingClientRect();
+        showMenu(r.right + 60, r.top + 60, [
+          { label: 'Открепить', action: () => {} },
+          { sep: true },
+          { label: 'Удалить', danger: true, action: () => {} },
+        ]);
+      }, 200);
+    } else if (mode === 'pill') {
+      setTimeout(() => showCreatePill(160, 320), 200);
+    } else if (mode === 'focus') {
+      setTimeout(() => {
+        showEditor(true);
+        $('note-body').focus();
+      }, 200);
+    } else if (mode === 'dialog') {
+      setTimeout(() => confirmDelete(), 200);
+    }
+  })();
+};
+
+(async function init() {
+  notes = await invoke('list_notes');
+  if (notes.length) {
+    selectNote(notes[0].id);
+  } else {
+    showEditor(false);
+    updateButtons();
+    renderList();
+  }
+})();

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="titlebar" data-tauri-drag-region>
+    <div class="traffic">
+      <button class="tl tl-close" id="btn-close" aria-label="Закрыть окно"></button>
+      <button class="tl tl-min" id="btn-min" aria-label="Свернуть окно"></button>
+      <button class="tl tl-max" id="btn-max" aria-label="Развернуть окно"></button>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.2"/>
+        <path d="M15.6 15.6 20 20"/>
+      </svg>
+      <input id="search" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск заметок">
+    </div>
+
+    <div class="tb-actions">
+      <button class="tb-btn" id="btn-pin" title="Закрепить" aria-label="Закрепить заметку" disabled>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21s-6.2-4.8-6.2-10.2a6.2 6.2 0 1 1 12.4 0C18.2 16.2 12 21 12 21Z"/>
+          <circle cx="12" cy="10.6" r="2.1"/>
+        </svg>
+      </button>
+      <button class="tb-btn tb-danger" id="btn-delete" title="Удалить заметку" aria-label="Удалить заметку" disabled>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16"/>
+          <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+          <path d="M6.5 7l.9 12a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9l.9-12"/>
+          <path d="M10 11v5M14 11v5"/>
+        </svg>
+      </button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <button class="tb-btn tb-accent" id="btn-new" title="Новая заметка (Ctrl+N)" aria-label="Новая заметка">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="pane-list" class="glass">
+      <div class="pane-head">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="lg-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#4a382a"/>
+              <stop offset="1" stop-color="#221a12"/>
+            </linearGradient>
+            <linearGradient id="lg-sheet" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#faf6ee"/>
+              <stop offset="1" stop-color="#efe6d6"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="24" height="24" rx="5.5" fill="url(#lg-bg)"/>
+          <rect x="4.8" y="4.4" width="14.4" height="15.2" rx="2.6" fill="url(#lg-sheet)"/>
+          <rect x="7" y="7" width="4.2" height="1.7" rx="0.85" fill="#c99a5b"/>
+          <rect x="7" y="10.4" width="9" height="1.7" rx="0.85" fill="#8a7258"/>
+          <rect x="7" y="13.8" width="9" height="1.7" rx="0.85" fill="#8a7258"/>
+          <rect x="7" y="17.2" width="6.6" height="1.7" rx="0.85" fill="#8a7258"/>
+        </svg>
+        <span id="list-title">Tasks</span>
+        <span id="list-count" class="count"></span>
+      </div>
+      <div id="list-scroll">
+        <div id="note-list" role="listbox" aria-label="Список заметок"></div>
+        <div id="list-empty" class="empty-mini" hidden>
+          <p>Ничего не найдено</p>
+        </div>
+      </div>
+    </aside>
+
+    <section id="pane-editor" class="glass">
+      <div id="editor" class="editor" hidden>
+        <div class="editor-inner">
+          <div class="editor-meta" id="meta"></div>
+          <input id="note-title" placeholder="Заголовок" autocomplete="off" spellcheck="false" aria-label="Заголовок заметки">
+          <textarea id="note-body" placeholder="Начните писать…" spellcheck="false" aria-label="Текст заметки"></textarea>
+        </div>
+      </div>
+      <div id="editor-empty" class="editor-empty">
+        <svg class="icon big" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4.5" y="3" width="15" height="18" rx="3"/>
+          <path d="M8.5 9h7M8.5 13h7M8.5 17h4"/>
+        </svg>
+        <h2>Заметка не выбрана</h2>
+        <p>Выберите заметку слева или создайте новую</p>
+        <button id="btn-create" class="accent-btn">Новая заметка</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-overlay" hidden>
+    <div class="dialog glass" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-text">
+      <svg class="icon dlg-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16"/>
+        <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+        <path d="M6.5 7l.9 12a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9l.9-12"/>
+        <path d="M10 11v5M14 11v5"/>
+      </svg>
+      <h3 id="dlg-title">Удалить заметку?</h3>
+      <p id="dlg-text"></p>
+      <div class="dlg-actions">
+        <button id="dlg-cancel" class="dlg-btn">Отмена</button>
+        <button id="dlg-confirm" class="dlg-btn danger">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
