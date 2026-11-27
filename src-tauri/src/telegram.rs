@@ -1,0 +1,312 @@
+// Telegram Saved Messages sync via MTProto (grammers 0.12).
+// Session lives in telegram.session (SQLite); notes cache in telegram.json.
+
+use grammers_client::client::{LoginToken, PasswordToken};
+use grammers_client::sender::SenderPool;
+use grammers_client::{Client, SignInError, tl};
+use grammers_session::storages::SqliteSession;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+const FETCH_LIMIT: usize = 80;
+const KEEP_NOTES: usize = 300;
+const FETCH_COOLDOWN: Duration = Duration::from_secs(15);
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct TgNote {
+    pub id: i64,
+    pub date: i64,
+    pub text: String,
+    pub media: bool,
+}
+
+#[derive(Serialize)]
+pub struct TgStatus {
+    pub connected: bool,
+    pub api_configured: bool,
+    pub count: usize,
+}
+
+#[derive(Serialize)]
+pub struct TgVerify {
+    pub ok: bool,
+    pub need_password: bool,
+    pub hint: Option<String>,
+}
+
+#[derive(Default)]
+struct TgState {
+    client: Option<Client>,
+    login_token: Option<LoginToken>,
+    password_token: Option<PasswordToken>,
+    notes: Vec<TgNote>,
+    last_fetch: Option<Instant>,
+}
+
+static TG: OnceLock<Mutex<TgState>> = OnceLock::new();
+static DIR: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn init(dir: PathBuf) {
+    let _ = DIR.set(dir);
+    let notes = load_notes();
+    let _ = TG.set(Mutex::new(TgState { notes, ..Default::default() }));
+    // reconnect in the background if a session already exists
+    if creds().is_some() && session_path().exists() {
+        tauri::async_runtime::spawn(async move {
+            if let Ok(c) = build_client().await {
+                if c.is_authorized().await.unwrap_or(false) {
+                    let fetched = fetch_saved(&c).await.unwrap_or_default();
+                    let mut st = TG.get().unwrap().lock().unwrap();
+                    st.client = Some(c);
+                    st.notes = merge(st.notes.clone(), fetched);
+                    st.last_fetch = Some(Instant::now());
+                    save_notes(&st.notes);
+                }
+            }
+        });
+    }
+}
+
+fn dir() -> PathBuf {
+    DIR.get().cloned().unwrap_or_default()
+}
+
+fn session_path() -> PathBuf {
+    dir().join("telegram.session")
+}
+
+fn notes_path() -> PathBuf {
+    dir().join("telegram.json")
+}
+
+fn api_path() -> PathBuf {
+    dir().join("telegram_api.json")
+}
+
+#[derive(Serialize, Deserialize)]
+struct ApiCreds {
+    api_id: i32,
+    api_hash: String,
+}
+
+fn creds() -> Option<ApiCreds> {
+    let data = std::fs::read(api_path()).ok()?;
+    serde_json::from_slice(&data).ok()
+}
+
+fn load_notes() -> Vec<TgNote> {
+    std::fs::read(notes_path())
+        .ok()
+        .and_then(|d| serde_json::from_slice(&d).ok())
+        .unwrap_or_default()
+}
+
+fn save_notes(notes: &[TgNote]) {
+    if let Ok(d) = serde_json::to_vec_pretty(notes) {
+        let _ = std::fs::write(notes_path(), d);
+    }
+}
+
+async fn build_client() -> Result<Client, String> {
+    let creds = creds().ok_or("Сначала укажите API ID и API Hash")?;
+    let session = Arc::new(
+        SqliteSession::open(session_path())
+            .await
+            .map_err(|e| e.to_string())?,
+    );
+    let SenderPool { runner, handle, .. } = SenderPool::new(session, creds.api_id);
+    tauri::async_runtime::spawn(runner.run());
+    Ok(Client::new(handle))
+}
+
+fn merge(old: Vec<TgNote>, new: Vec<TgNote>) -> Vec<TgNote> {
+    let mut map: std::collections::HashMap<i64, TgNote> =
+        old.into_iter().map(|n| (n.id, n)).collect();
+    for n in new {
+        map.insert(n.id, n);
+    }
+    let mut v: Vec<TgNote> = map.into_values().collect();
+    v.sort_by(|a, b| b.date.cmp(&a.date));
+    v.truncate(KEEP_NOTES);
+    v
+}
+
+async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
+    let mut iter = client
+        .iter_messages(tl::types::InputPeerSelf {})
+        .limit(FETCH_LIMIT);
+    let mut out = Vec::new();
+    while let Some(m) = iter.next().await.map_err(|e| e.to_string())? {
+        let text = m.text().trim().to_string();
+        let media = m.media().is_some();
+        if text.is_empty() && !media {
+            continue; // service / empty messages
+        }
+        out.push(TgNote {
+            id: m.id() as i64,
+            date: m.date().as_second(),
+            text: if text.is_empty() { "[медиа]".into() } else { text },
+            media,
+        });
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn tg_status() -> TgStatus {
+    let Some(st) = TG.get().map(|m| m.lock().unwrap()) else {
+        return TgStatus { connected: false, api_configured: false, count: 0 };
+    };
+    TgStatus {
+        connected: st.client.is_some(),
+        api_configured: creds().is_some(),
+        count: st.notes.len(),
+    }
+}
+
+#[tauri::command]
+pub async fn tg_setup(api_id: String, api_hash: String) -> Result<(), String> {
+    let id: i32 = api_id
+        .trim()
+        .parse()
+        .map_err(|_| "API ID — число из my.telegram.org")?;
+    if api_hash.trim().is_empty() {
+        return Err("Укажите API Hash".into());
+    }
+    let c = ApiCreds { api_id: id, api_hash: api_hash.trim().to_string() };
+    std::fs::write(api_path(), serde_json::to_vec_pretty(&c).unwrap())
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn tg_request_code(phone: String) -> Result<(), String> {
+    let phone = phone.trim().to_string();
+    if phone.is_empty() {
+        return Err("Укажите номер телефона в международном формате".into());
+    }
+    let existing = TG.get().unwrap().lock().unwrap().client.clone();
+    let client = match existing {
+        Some(c) => c,
+        None => {
+            let c = build_client().await?;
+            TG.get().unwrap().lock().unwrap().client = Some(c.clone());
+            c
+        }
+    };
+    let creds = creds().ok_or("Сначала укажите API ID и API Hash")?;
+    let token = client
+        .request_login_code(&phone, &creds.api_hash)
+        .await
+        .map_err(|e| e.to_string())?;
+    TG.get().unwrap().lock().unwrap().login_token = Some(token);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn tg_verify(code: String) -> Result<TgVerify, String> {
+    let (client, token) = {
+        let mut st = TG.get().unwrap().lock().unwrap();
+        let c = st
+            .client
+            .clone()
+            .ok_or("Нет подключения — запросите код заново")?;
+        let t = st.login_token.take().ok_or("Сначала запросите код")?;
+        (c, t)
+    };
+    match client.sign_in(&token, code.trim()).await {
+        Ok(_) => {
+            let fetched = fetch_saved(&client).await?;
+            let mut st = TG.get().unwrap().lock().unwrap();
+            st.notes = merge(st.notes.clone(), fetched);
+            st.last_fetch = Some(Instant::now());
+            save_notes(&st.notes);
+            Ok(TgVerify { ok: true, need_password: false, hint: None })
+        }
+        Err(SignInError::PasswordRequired(pt)) => {
+            let hint = pt.hint().map(|s| s.to_string());
+            TG.get().unwrap().lock().unwrap().password_token = Some(pt);
+            Ok(TgVerify { ok: false, need_password: true, hint })
+        }
+        Err(SignInError::SignUpRequired) => {
+            Err("Сначала создайте аккаунт через официальный Telegram".into())
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
+pub async fn tg_verify_password(password: String) -> Result<TgVerify, String> {
+    let client = TG
+        .get()
+        .unwrap()
+        .lock()
+        .unwrap()
+        .client
+        .clone()
+        .ok_or("Нет подключения — запросите код заново")?;
+    let pt = TG
+        .get()
+        .unwrap()
+        .lock()
+        .unwrap()
+        .password_token
+        .take()
+        .ok_or("Сессия авторизации истекла — запросите код заново")?;
+    match client.check_password(pt, password).await {
+        Ok(_) => {
+            let fetched = fetch_saved(&client).await?;
+            let mut st = TG.get().unwrap().lock().unwrap();
+            st.notes = merge(st.notes.clone(), fetched);
+            st.last_fetch = Some(Instant::now());
+            save_notes(&st.notes);
+            Ok(TgVerify { ok: true, need_password: false, hint: None })
+        }
+        Err(SignInError::InvalidPassword(pt)) => {
+            TG.get().unwrap().lock().unwrap().password_token = Some(pt);
+            Ok(TgVerify { ok: false, need_password: true, hint: None })
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
+pub async fn tg_notes() -> Vec<TgNote> {
+    let client = {
+        let mut st = TG.get().unwrap().lock().unwrap();
+        let Some(c) = st.client.clone() else {
+            return st.notes.clone();
+        };
+        if st.last_fetch.map(|t| t.elapsed() < FETCH_COOLDOWN).unwrap_or(false) {
+            return st.notes.clone();
+        }
+        st.last_fetch = Some(Instant::now());
+        c
+    };
+    if let Ok(fetched) = fetch_saved(&client).await {
+        let mut st = TG.get().unwrap().lock().unwrap();
+        st.notes = merge(st.notes.clone(), fetched);
+        save_notes(&st.notes);
+    }
+    TG.get().unwrap().lock().unwrap().notes.clone()
+}
+
+#[tauri::command]
+pub async fn tg_disconnect() -> Result<(), String> {
+    let client = TG.get().unwrap().lock().unwrap().client.take();
+    if let Some(c) = client {
+        let _ = c.sign_out().await;
+    }
+    {
+        let mut st = TG.get().unwrap().lock().unwrap();
+        st.notes.clear();
+        st.login_token = None;
+        st.password_token = None;
+        st.last_fetch = None;
+    }
+    let _ = std::fs::remove_file(session_path());
+    let _ = std::fs::remove_file(notes_path());
+    Ok(())
+}

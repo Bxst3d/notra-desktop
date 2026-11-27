@@ -98,6 +98,44 @@
     </section>
   </main>
 
+  <div id="tg-overlay" hidden>
+    <div class="dialog glass" role="dialog" aria-modal="true" aria-labelledby="tg-title">
+      <svg class="icon dlg-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M22 2 11 13"/>
+        <path d="M22 2 15 22l-4-9-9-4z"/>
+      </svg>
+      <h3 id="tg-title">Подключить Telegram</h3>
+      <p id="tg-sub" class="dlg-sub">Saved Messages появятся отдельной секцией в списке</p>
+
+      <div id="tg-step-api" class="tg-step">
+        <input id="tg-api-id" class="dlg-input" placeholder="API ID" autocomplete="off" inputmode="numeric">
+        <input id="tg-api-hash" class="dlg-input" placeholder="API Hash" autocomplete="off">
+        <p class="tg-hint">Возьмите на my.telegram.org → API development tools. Хранится локально.</p>
+      </div>
+
+      <div id="tg-step-phone" class="tg-step" hidden>
+        <input id="tg-phone" class="dlg-input" placeholder="+7 900 000-00-00" autocomplete="off" inputmode="tel">
+        <p class="tg-hint">Код подтверждения придёт в Telegram</p>
+      </div>
+
+      <div id="tg-step-code" class="tg-step" hidden>
+        <input id="tg-code" class="dlg-input" placeholder="Код из Telegram" autocomplete="off" inputmode="numeric">
+      </div>
+
+      <div id="tg-step-password" class="tg-step" hidden>
+        <input id="tg-password" class="dlg-input" type="password" placeholder="Облачный пароль (2FA)">
+        <p class="tg-hint" id="tg-hint"></p>
+      </div>
+
+      <p id="tg-error" class="tg-error"></p>
+
+      <div class="dlg-actions">
+        <button id="tg-cancel" class="dlg-btn">Отмена</button>
+        <button id="tg-next" class="dlg-btn primary">Далее</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-overlay" hidden>
     <div class="dialog glass" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-text">
       <svg class="icon dlg-icon" viewBox="0 0 24 24" aria-hidden="true">

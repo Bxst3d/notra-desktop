@@ -11,6 +11,9 @@ let currentId = null;
 let query = '';
 let saveTimer = null;
 let dirty = false;
+let tgNotes = [];
+let tgConnected = false;
+let tgViewId = null;
 
 /* ---------- helpers ---------- */
 
@@ -87,6 +90,34 @@ function renderList() {
   }
   rest.forEach(addItem);
 
+  if (tgConnected) {
+    const tgv = query
+      ? tgNotes.filter((n) => n.text.toLowerCase().includes(query.toLowerCase()))
+      : tgNotes;
+    const head = document.createElement('div');
+    head.className = 'list-section tg-head';
+    head.innerHTML =
+      '<span>Telegram · ' + tgv.length + '</span>' +
+      '<button id="tg-refresh" class="tg-refresh" title="Обновить" aria-label="Обновить Telegram">' +
+      '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>';
+    frag.appendChild(head);
+    tgv.forEach((n) => {
+      const div = document.createElement('div');
+      div.className = 'note-item tg' + (n.id === tgViewId ? ' selected' : '');
+      div.dataset.tgId = n.id;
+      div.setAttribute('role', 'option');
+      div.innerHTML =
+        '<div class="row1"><span class="n-title">' +
+        '<svg class="icon tg-mark" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>' +
+        '<span></span></span><span class="n-date"></span></div><div class="n-preview"></div>';
+      const lines = n.text.split('\n');
+      div.querySelector('.n-title span').textContent = lines[0] || '[медиа]';
+      div.querySelector('.n-date').textContent = fmtDate(n.date * 1000);
+      div.querySelector('.n-preview').textContent = lines.slice(1).join(' ').slice(0, 140);
+      frag.appendChild(div);
+    });
+  }
+
   listEl.appendChild(frag);
   $('list-count').textContent = filtered.length ? String(filtered.length) : '';
   $('list-empty').hidden = filtered.length > 0;
@@ -113,6 +144,8 @@ function selectNote(id) {
   const n = noteById(id);
   if (!n) return;
   currentId = id;
+  tgViewId = null;
+  setEditorMode('note');
   $('note-title').value = n.title;
   $('note-body').value = n.body;
   $('meta').textContent = fmtDate(n.updated);
@@ -124,6 +157,28 @@ function selectNote(id) {
   void inner.offsetWidth;
   inner.classList.add('note-in');
 
+  renderList();
+}
+
+function setEditorMode(mode) {
+  const ro = mode === 'tg';
+  $('note-title').readOnly = ro;
+  $('note-body').readOnly = ro;
+}
+
+function selectTg(id) {
+  const n = tgNotes.find((x) => x.id === id);
+  if (!n) return;
+  flushSave();
+  currentId = null;
+  tgViewId = id;
+  setEditorMode('tg');
+  const lines = n.text.split('\n');
+  $('note-title').value = lines[0] || '';
+  $('note-body').value = lines.slice(1).join('\n');
+  $('meta').textContent = 'Telegram · Saved Messages · ' + fmtDate(n.date * 1000);
+  showEditor(true);
+  updateButtons();
   renderList();
 }
 
@@ -298,6 +353,14 @@ document.addEventListener('contextmenu', (e) => {
       { sep: true },
       { label: 'Выделить всё', kbd: 'Ctrl+A', action: () => field.select() },
     ]);
+  } else if (item && item.classList.contains('tg')) {
+    const id = Number(item.dataset.tgId);
+    selectTg(id);
+    const n = tgNotes.find((x) => x.id === id);
+    showMenu(e.clientX, e.clientY, [
+      { label: 'Копировать текст', action: () => copyText(n ? n.text : '') },
+      { label: 'Создать копию как заметку', action: () => tgToNote(id) },
+    ]);
   } else if (item) {
     if (item.dataset.id !== currentId) selectNote(item.dataset.id);
     const n = noteById(item.dataset.id);
@@ -312,14 +375,25 @@ document.addEventListener('contextmenu', (e) => {
 });
 
 function showCreatePill(x, y) {
-  showMenu(x, y, [
+  const items = [
     { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
     {
       label: 'Вставить из буфера',
       ico: ['M9 3h6v3H9z', 'M7 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1'],
       action: () => pasteAsNote(),
     },
-  ], { pill: true });
+  ];
+  const plane = ['M22 2 11 13', 'M22 2 15 22l-4-9-9-4z'];
+  const refresh = ['M21 12a9 9 0 1 1-2.6-6.4', 'M21 3v6h-6'];
+  if (tgConnected) {
+    items.push(
+      { label: 'Обновить Telegram', ico: refresh, action: () => syncTg() },
+      { label: 'Отключить Telegram', danger: true, action: () => tgDisconnect() },
+    );
+  } else {
+    items.push({ label: 'Подключить Telegram', ico: plane, action: () => openTgModal() });
+  }
+  showMenu(x, y, items, { pill: true });
 }
 
 async function pasteAsNote() {
@@ -348,6 +422,145 @@ async function pasteAsNote() {
 $('list-scroll').addEventListener('click', (e) => {
   if (e.target.closest('.note-item')) return;
   showCreatePill(e.clientX, e.clientY);
+});
+
+async function copyText(text) {
+  try {
+    await invoke('plugin:clipboard-manager|write_text', { text });
+  } catch (_) {
+    /* clipboard unavailable */
+  }
+}
+
+async function tgToNote(id) {
+  const n = tgNotes.find((x) => x.id === Number(id));
+  if (!n) return;
+  const created = await invoke('create_note');
+  const lines = n.text.split('\n');
+  const saved = await invoke('save_note', {
+    id: created.id,
+    title: lines[0].trim().slice(0, 60),
+    body: lines.slice(1).join('\n'),
+  });
+  notes.unshift(saved);
+  selectNote(saved.id);
+}
+
+async function syncTg() {
+  try {
+    const st = await invoke('tg_status');
+    tgConnected = st.connected;
+    const list = await invoke('tg_notes');
+    const changed = JSON.stringify(list) !== JSON.stringify(tgNotes);
+    tgNotes = list;
+    if (changed) {
+      if (tgViewId !== null && !tgNotes.find((x) => x.id === tgViewId)) {
+        tgViewId = null;
+        if (!currentId) showEditor(false);
+      }
+      renderList();
+    }
+  } catch (_) {
+    /* telegram unavailable */
+  }
+}
+
+async function tgDisconnect() {
+  try {
+    await invoke('tg_disconnect');
+    tgConnected = false;
+    tgNotes = [];
+    tgViewId = null;
+    if (!currentId) showEditor(false);
+    renderList();
+  } catch (_) {}
+}
+
+/* ---------- telegram connect modal ---------- */
+
+let tgStep = 'api';
+
+function openTgModal() {
+  if (tgConnected) return;
+  tgStep = 'api';
+  $('tg-overlay').hidden = false;
+  $('tg-error').textContent = '';
+  showTgStep();
+}
+
+function showTgStep() {
+  ['api', 'phone', 'code', 'password'].forEach((s) => {
+    $('tg-step-' + s).hidden = s !== tgStep;
+  });
+  const titles = {
+    api: 'Подключить Telegram',
+    phone: 'Вход в Telegram',
+    code: 'Код подтверждения',
+    password: 'Облачный пароль',
+  };
+  $('tg-title').textContent = titles[tgStep];
+  $('tg-next').textContent =
+    tgStep === 'api' ? 'Сохранить' : tgStep === 'phone' ? 'Отправить код' : 'Далее';
+  const focusMap = { api: 'tg-api-id', phone: 'tg-phone', code: 'tg-code', password: 'tg-password' };
+  setTimeout(() => $(focusMap[tgStep]).focus(), 50);
+}
+
+function tgSetError(msg) {
+  $('tg-error').textContent = msg || '';
+}
+
+function closeTgModal() {
+  $('tg-overlay').hidden = true;
+}
+
+async function tgConnectedDone() {
+  tgConnected = true;
+  closeTgModal();
+  await syncTg();
+}
+
+async function tgNext() {
+  tgSetError('');
+  const btn = $('tg-next');
+  btn.disabled = true;
+  try {
+    if (tgStep === 'api') {
+      await invoke('tg_setup', { apiId: $('tg-api-id').value, apiHash: $('tg-api-hash').value });
+      tgStep = 'phone';
+      showTgStep();
+    } else if (tgStep === 'phone') {
+      await invoke('tg_request_code', { phone: $('tg-phone').value });
+      tgStep = 'code';
+      showTgStep();
+    } else if (tgStep === 'code') {
+      const r = await invoke('tg_verify', { code: $('tg-code').value });
+      if (r.need_password) {
+        tgStep = 'password';
+        $('tg-hint').textContent = r.hint ? 'Подсказка: ' + r.hint : '';
+        showTgStep();
+      } else {
+        await tgConnectedDone();
+      }
+    } else if (tgStep === 'password') {
+      const r = await invoke('tg_verify_password', { password: $('tg-password').value });
+      if (r.need_password) {
+        tgSetError('Неверный пароль');
+        $('tg-password').value = '';
+        $('tg-password').focus();
+      } else {
+        await tgConnectedDone();
+      }
+    }
+  } catch (e) {
+    tgSetError(String(e));
+  }
+  btn.disabled = false;
+}
+
+$('tg-cancel').addEventListener('click', closeTgModal);
+$('tg-next').addEventListener('click', tgNext);
+$('tg-overlay').addEventListener('pointerdown', (e) => {
+  if (e.target === $('tg-overlay')) closeTgModal();
 });
 
 document.addEventListener('pointerdown', (e) => {
@@ -379,6 +592,9 @@ $('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePi
 $('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
 
 listEl.addEventListener('click', (e) => {
+  if (e.target.closest('#tg-refresh')) { syncTg(); return; }
+  const tgItem = e.target.closest('.note-item.tg');
+  if (tgItem) { selectTg(Number(tgItem.dataset.tgId)); return; }
   const item = e.target.closest('.note-item');
   if (!item) return;
   if (item.dataset.id === currentId) {
@@ -412,6 +628,16 @@ $('search').addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (!$('tg-overlay').hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeTgModal();
+    } else if (e.key === 'Enter' && document.activeElement.tagName === 'INPUT') {
+      e.preventDefault();
+      tgNext();
+    }
+    return;
+  }
   if (!$('modal-overlay').hidden) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -487,12 +713,22 @@ window.__uitest = (mode) => {
       }, 200);
     } else if (mode === 'dialog') {
       setTimeout(() => confirmDelete(), 200);
+    } else if (mode === 'tg-modal') {
+      setTimeout(() => openTgModal(), 200);
     }
   })();
 };
 
 (async function init() {
   notes = await invoke('list_notes');
+  try {
+    const st = await invoke('tg_status');
+    tgConnected = st.connected;
+    if (tgConnected) tgNotes = await invoke('tg_notes');
+  } catch (_) {
+    /* telegram init failed — stays disconnected */
+  }
+  setInterval(syncTg, 60000);
   if (notes.length) {
     selectNote(notes[0].id);
   } else {

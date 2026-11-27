@@ -405,6 +405,90 @@ main {
 
 .ctx-sep { height: 1px; background: var(--hairline); margin: 5px 8px; }
 
+/* ---------- telegram section ---------- */
+
+.tg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tg-head .tg-refresh {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cream-3);
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.tg-head .tg-refresh:hover { background: var(--hover); color: var(--cream); }
+.tg-head .tg-refresh .icon { width: 13px; height: 13px; }
+
+.note-item.tg .n-title { display: flex; align-items: center; gap: 6px; }
+.note-item.tg .tg-mark {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
+  color: var(--cream-3);
+  flex-shrink: 0;
+}
+.note-item.tg.selected .tg-mark { color: rgba(42, 33, 26, 0.6); }
+
+.note-item.tg .n-title span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- telegram connect modal ---------- */
+
+#tg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(16, 11, 7, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: grid;
+  place-items: center;
+  animation: overlay-in 0.16s ease both;
+}
+
+.dlg-sub { margin-top: 6px; font-size: 12.5px; color: var(--cream-2); }
+
+.tg-step { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+
+.dlg-input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--cream);
+  font: 500 13.5px/1 var(--font);
+  padding: 0 12px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dlg-input::placeholder { color: var(--cream-3); }
+.dlg-input:focus {
+  border-color: rgba(232, 210, 171, 0.35);
+  box-shadow: 0 0 0 3px rgba(232, 210, 171, 0.18);
+}
+
+.tg-hint { font-size: 11.5px; color: var(--cream-3); line-height: 1.45; }
+.tg-hint .mono { font-family: ui-monospace, Consolas, monospace; }
+
+.tg-error {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: #ff9b85;
+  min-height: 16px;
+  text-align: center;
+}
+
+.dlg-btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.dlg-btn.primary:hover { background: var(--accent-strong); }
+
 /* pill variant — floating glass capsule for the list pane */
 .ctx-menu.pill {
   display: flex;

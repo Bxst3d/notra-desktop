@@ -7,6 +7,8 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 
+mod telegram;
+
 #[derive(Serialize, Deserialize, Clone)]
 struct Note {
     id: String,
@@ -119,6 +121,7 @@ fn main() {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
             app.manage(Mutex::new(Store::load(dir.join("notes.json"))));
+            telegram::init(dir.clone());
 
             if let Ok(mode) = std::env::var("TASKS_UITEST") {
                 let window = app.get_webview_window("main").unwrap();
@@ -137,7 +140,14 @@ fn main() {
             create_note,
             save_note,
             toggle_pin,
-            delete_note
+            delete_note,
+            telegram::tg_status,
+            telegram::tg_setup,
+            telegram::tg_request_code,
+            telegram::tg_verify,
+            telegram::tg_verify_password,
+            telegram::tg_notes,
+            telegram::tg_disconnect
         ])
         .run(tauri::generate_context!())
         .expect("failed to run notes app");
