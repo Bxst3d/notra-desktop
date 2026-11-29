@@ -148,7 +148,27 @@ function mdPlainify(text) {
 }
 
 function openUrl(url) {
-  invoke('plugin:opener|open_url', { url }).catch(() => {});
+  invoke('plugin:opener|open_url', { url })
+    .then(() => {
+      tgStatusFlash = 'opened';
+      renderTgHead();
+      setTimeout(() => {
+        if (tgStatusFlash === 'opened') {
+          tgStatusFlash = '';
+          renderTgHead();
+        }
+      }, 2000);
+    })
+    .catch(() => {
+      tgStatusFlash = 'open-err';
+      renderTgHead();
+      setTimeout(() => {
+        if (tgStatusFlash === 'open-err') {
+          tgStatusFlash = '';
+          renderTgHead();
+        }
+      }, 3000);
+    });
 }
 
 /* Build safe linkified content: markdown links + plain urls + text nodes */
@@ -565,10 +585,12 @@ function renderTgHead() {
   const span = head.querySelector('span');
   const btn = head.querySelector('#tg-refresh');
   if (btn) btn.classList.toggle('spinning', tgSyncing);
-  head.classList.toggle('error', tgStatusFlash === 'error');
+  head.classList.toggle('error', tgStatusFlash === 'error' || tgStatusFlash === 'open-err');
   if (tgStatusFlash === 'syncing') span.textContent = 'Telegram · синхронизация…';
   else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено';
   else if (tgStatusFlash === 'error') span.textContent = 'Telegram · ошибка обновления';
+  else if (tgStatusFlash === 'opened') span.textContent = 'Telegram · ссылка открыта';
+  else if (tgStatusFlash === 'open-err') span.textContent = 'Telegram · не удалось открыть ссылку';
   else span.textContent = 'Telegram · ' + tgNotes.length;
 }
 
@@ -931,9 +953,33 @@ function __runUitest(mode) {
       setTimeout(() => openQuit(), 200);
       // end-to-end check: confirm must actually destroy the window
       setTimeout(() => $('q-confirm').click(), 1500);
+    } else if (mode === 'link-test') {
+      setTimeout(async () => {
+        try {
+          await invoke('plugin:opener|open_url', { url: 'https://example.com' });
+          appWindow.setTitle('LINK OK');
+        } catch (e) {
+          appWindow.setTitle('LINK ERR: ' + e);
+        }
+      }, 800);
     } else if (mode === 'tg-open') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => selectTg(tgNotes[0].id), 200);
+    } else if (mode === 'tg-link-click') {
+      await syncTg();
+      setTimeout(() => {
+        const n = tgNotes.find((x) => /https?:\/\//.test(x.text));
+        if (!n) {
+          tgStatusFlash = 'open-err';
+          renderTgHead();
+          return;
+        }
+        selectTg(n.id);
+        setTimeout(() => {
+          const a = document.querySelector('.note-body-view a');
+          if (a) a.click();
+        }, 300);
+      }, 300);
     } else if (mode === 'tg-hide') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => tgHide(tgNotes[0].id), 200);
