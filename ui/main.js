@@ -119,6 +119,7 @@ function renderList() {
   }
 
   listEl.appendChild(frag);
+  renderTgHead();
   $('list-count').textContent = filtered.length ? String(filtered.length) : '';
   $('list-empty').hidden = filtered.length > 0;
   $('list-empty').querySelector('p').textContent =
@@ -524,12 +525,29 @@ function withTimeout(promise, ms) {
 }
 
 let tgSyncing = false;
+let tgStatusFlash = ''; // '' | 'syncing' | 'updated' | 'error'
 
-async function syncTg(force = false) {
+/* keep the section header in sync with the sync state (survives re-renders) */
+function renderTgHead() {
+  const head = document.querySelector('.tg-head');
+  if (!head) return;
+  const span = head.querySelector('span');
+  const btn = head.querySelector('#tg-refresh');
+  if (btn) btn.classList.toggle('spinning', tgSyncing);
+  head.classList.toggle('error', tgStatusFlash === 'error');
+  if (tgStatusFlash === 'syncing') span.textContent = 'Telegram · синхронизация…';
+  else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено ✓';
+  else if (tgStatusFlash === 'error') span.textContent = 'Telegram · ошибка обновления';
+  else span.textContent = 'Telegram · ' + tgNotes.length;
+}
+
+async function syncTg(force = false, interactive = true) {
   if (tgSyncing) return;
   tgSyncing = true;
-  const btn = $('tg-refresh');
-  if (btn) btn.classList.add('spinning');
+  if (interactive) {
+    tgStatusFlash = 'syncing';
+    renderTgHead();
+  }
   try {
     const st = await withTimeout(invoke('tg_status'), 8000);
     tgConnected = st.connected;
@@ -539,13 +557,30 @@ async function syncTg(force = false) {
       tgViewId = null;
       if (!currentId) showEditor(false);
     }
+    if (interactive) tgStatusFlash = 'updated';
     renderList();
-  } catch (_) {
-    /* telegram unavailable or slow */
+  } catch (e) {
+    if (interactive) {
+      tgStatusFlash = 'error';
+      renderTgHead();
+    }
   }
   tgSyncing = false;
-  const btn2 = $('tg-refresh');
-  if (btn2) btn2.classList.remove('spinning');
+  if (interactive && tgStatusFlash === 'updated') {
+    setTimeout(() => {
+      if (tgStatusFlash === 'updated') {
+        tgStatusFlash = '';
+        renderTgHead();
+      }
+    }, 2500);
+  } else if (interactive && tgStatusFlash === 'error') {
+    setTimeout(() => {
+      if (tgStatusFlash === 'error') {
+        tgStatusFlash = '';
+        renderTgHead();
+      }
+    }, 3500);
+  }
 }
 
 async function tgHide(id) {
@@ -884,8 +919,8 @@ function __runUitest(mode) {
   } catch (_) {
     /* telegram init failed — stays disconnected */
   }
-  setInterval(syncTg, 60000);
-  setTimeout(syncTg, 4000); // give the background reconnect a moment, then re-sync
+  setInterval(() => syncTg(false, false), 60000); // background poll: silent
+  setTimeout(() => syncTg(false, false), 4000); // give the background reconnect a moment, then re-sync
   if (notes.length) {
     selectNote(notes[0].id);
   } else {

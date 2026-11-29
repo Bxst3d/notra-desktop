@@ -307,26 +307,25 @@ pub async fn tg_verify_password(password: String) -> Result<TgVerify, String> {
 }
 
 #[tauri::command]
-pub async fn tg_notes(force: Option<bool>) -> Vec<TgNote> {
+pub async fn tg_notes(force: Option<bool>) -> Result<Vec<TgNote>, String> {
     let client = {
         let mut st = TG.get().unwrap().lock().unwrap();
         let Some(c) = st.client.clone() else {
-            return visible(&st.notes);
+            return Ok(visible(&st.notes));
         };
         if !force.unwrap_or(false)
             && st.last_fetch.map(|t| t.elapsed() < FETCH_COOLDOWN).unwrap_or(false)
         {
-            return visible(&st.notes);
+            return Ok(visible(&st.notes));
         }
         st.last_fetch = Some(Instant::now());
         c
     };
-    if let Ok(fetched) = fetch_saved(&client).await {
-        let mut st = TG.get().unwrap().lock().unwrap();
-        st.notes = merge(st.notes.clone(), fetched);
-        save_notes(&st.notes);
-    }
-    visible(&TG.get().unwrap().lock().unwrap().notes)
+    let fetched = fetch_saved(&client).await?;
+    let mut st = TG.get().unwrap().lock().unwrap();
+    st.notes = merge(st.notes.clone(), fetched);
+    save_notes(&st.notes);
+    Ok(visible(&st.notes))
 }
 
 #[tauri::command]

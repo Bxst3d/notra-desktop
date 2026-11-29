@@ -464,6 +464,9 @@ main {
 
 .note-item.tg .n-title span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+.tg-head.error span { color: #ff9b85; }
+.tg-head.updated span { color: var(--cream-2); }
+
 /* ---------- telegram connect modal ---------- */
 
 .dlg-sub { margin-top: 6px; font-size: 12.5px; color: var(--cream-2); }
