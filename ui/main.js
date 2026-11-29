@@ -140,29 +140,51 @@ function showEditor(show) {
 
 /* ---------- selection & editing ---------- */
 
-/* Build safe linkified content: text nodes + real anchors, no innerHTML */
+/* [label](url) markdown links coming from Telegram TextUrl entities */
+const MD_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+function mdPlainify(text) {
+  return text.replace(MD_LINK_RE, '$1');
+}
+
+function openUrl(url) {
+  invoke('plugin:opener|open_url', { url }).catch(() => {});
+}
+
+/* Build safe linkified content: markdown links + plain urls + text nodes */
 function linkified(text) {
   const frag = document.createDocumentFragment();
-  const re = /https?:\/\/[^\s"'<>()\[\]{}]+|www\.[^\s"'<>()\[\]{}]+/g;
+  const re =
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s"'<>()\[\]{}]+|www\.[^\s"'<>()\[\]{}]+)/g;
   let last = 0;
   let m;
   const pushText = (t) => {
     if (t) frag.appendChild(document.createTextNode(t));
   };
+  const makeAnchor = (label, href) => {
+    const a = document.createElement('a');
+    a.textContent = label;
+    a.href = href;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openUrl(href);
+    });
+    frag.appendChild(a);
+  };
   while ((m = re.exec(text))) {
+    if (m[1] !== undefined) {
+      pushText(text.slice(last, m.index));
+      makeAnchor(m[1], m[2]);
+      last = m.index + m[0].length;
+      continue;
+    }
     let url = m[0].replace(/[.,;:!?)\]}>»"']+$/, '');
     const start = m.index;
     const end = m.index + m[0].length;
     pushText(text.slice(last, start));
-    const a = document.createElement('a');
-    a.textContent = url;
-    a.href = url.startsWith('www.') ? 'https://' + url : url;
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      invoke('plugin:opener|open_url', { url: a.href }).catch(() => {});
-    });
-    frag.appendChild(a);
+    const href = url.startsWith('www.') ? 'https://' + url : url;
+    makeAnchor(url, href);
     last = end;
   }
   pushText(text.slice(last));
@@ -170,7 +192,16 @@ function linkified(text) {
 }
 
 function noteUrls(n) {
-  return (n.title + '\n' + n.body).match(/https?:\/\/[^\s"'<>()\[\]{}]+/g) || [];
+  const s = n.title + '\n' + mdPlainify(n.body);
+  const urls = [];
+  const md = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  let m;
+  while ((m = md.exec(s))) urls.push(m[2]);
+  const stripped = s.replace(MD_LINK_RE, ' ');
+  for (const u of stripped.match(/https?:\/\/[^\s"'<>()\[\]{}]+/g) || []) {
+    urls.push(u);
+  }
+  return urls;
 }
 
 function selectNote(id) {
@@ -197,7 +228,7 @@ function selectNote(id) {
 /* Short meaningful title for a TG message: ~44 chars of the first non-empty line,
    cut on word boundary; the full text stays in the body. */
 function tgSplit(text) {
-  const lines = text.split('\n');
+  const lines = mdPlainify(text).split('\n');
   const firstIdx = lines.findIndex((l) => l.trim());
   const first = firstIdx >= 0 ? lines[firstIdx].trim() : '';
   if (!first) return { title: '[медиа]', rest: '' };

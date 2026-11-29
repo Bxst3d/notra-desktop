@@ -1,17 +1,16 @@
-// Standalone diagnostic: checks every step of the Telegram connection with timeouts,
-// using the API credentials saved by the app. Prints where it hangs or fails.
+// Diagnostic: dump entity kinds of the last saved messages via the app session.
 
 use grammers_client::sender::SenderPool;
-use grammers_client::Client;
+use grammers_client::{Client, tl};
 use grammers_session::storages::SqliteSession;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-const STEP_TIMEOUT: Duration = Duration::from_secs(20);
-
-fn stamp(start: Instant) -> String {
-    format!("{:>5}ms", start.elapsed().as_millis())
+fn stamp(t0: Instant) -> String {
+    format!("{:>6}ms", t0.elapsed().as_millis())
 }
+
+use std::time::Instant;
 
 #[tokio::main]
 async fn main() {
@@ -21,40 +20,72 @@ async fn main() {
     let creds: serde_json::Value = serde_json::from_slice(
         &std::fs::read(dir.join("telegram_api.json")).expect("telegram_api.json not found"),
     )
-    .expect("bad telegram_api.json");
+    .expect("bad creds");
     let api_id = creds["api_id"].as_i64().expect("api_id") as i32;
-    let api_hash = creds["api_hash"].as_str().expect("api_hash").to_string();
-    println!("[{}] creds loaded, api_id={}", stamp(t0), api_id);
 
     let session = Arc::new(
-        SqliteSession::open(dir.join("tgtest.session"))
+        SqliteSession::open(dir.join("telegram.session"))
             .await
             .expect("session open"),
     );
-    println!("[{}] sqlite session opened", stamp(t0));
-
+    println!("[{}] session opened", stamp(t0));
     let SenderPool { runner, handle, .. } = SenderPool::new(Arc::clone(&session), api_id);
     tokio::spawn(runner.run());
     let client = Client::new(handle);
-    println!("[{}] client created, runner spawned", stamp(t0));
+    println!("[{}] client created", stamp(t0));
 
-    let _ = tokio::time::timeout(Duration::from_secs(3), tokio::time::sleep(Duration::from_secs(3))).await;
-    println!("[{}] giving runner 3s to establish connection...", stamp(t0));
-
-    match tokio::time::timeout(STEP_TIMEOUT, client.is_authorized()).await {
-        Ok(Ok(v)) => println!("[{}] is_authorized = {} (rpc round-trip works)", stamp(t0), v),
-        Ok(Err(e)) => println!("[{}] is_authorized rpc error: {}", stamp(t0), e),
-        Err(_) => println!("[{}] TIMEOUT {}s on is_authorized — network hang to Telegram DC", stamp(t0), STEP_TIMEOUT.as_secs()),
+    match tokio::time::timeout(Duration::from_secs(20), client.is_authorized()).await {
+        Ok(Ok(v)) => println!("[{}] authorized={}", stamp(t0), v),
+        Ok(Err(e)) => println!("[{}] auth error: {e}", stamp(t0)),
+        Err(_) => println!("[{}] TIMEOUT on is_authorized", stamp(t0)),
     }
 
-    // harmless RPC with an obviously invalid number: proves the request path works
-    let phone = "+41790000000";
-    match tokio::time::timeout(STEP_TIMEOUT, client.request_login_code(phone, &api_hash)).await {
-        Ok(Ok(_)) => println!("[{}] request_login_code OK (unexpected for dummy phone)", stamp(t0)),
-        Ok(Err(e)) => println!("[{}] request_login_code responded: {} — RPC path works", stamp(t0), e),
-        Err(_) => println!("[{}] TIMEOUT {}s on request_login_code — hang", stamp(t0), STEP_TIMEOUT.as_secs()),
+    let mut iter = client
+        .iter_messages(tl::types::InputPeerSelf {})
+        .limit(12);
+    println!("[{}] fetching last 12 messages...", stamp(t0));
+    loop {
+        match tokio::time::timeout(Duration::from_secs(25), iter.next()).await {
+            Err(_) => {
+                println!("[{}] TIMEOUT on next()", stamp(t0));
+                break;
+            }
+            Ok(Err(e)) => {
+                println!("[{}] iter error: {e}", stamp(t0));
+                break;
+            }
+            Ok(Ok(None)) => {
+                println!("[{}] end of stream", stamp(t0));
+                break;
+            }
+            Ok(Ok(Some(m))) => {
+                let kinds: Vec<String> = m
+                    .fmt_entities()
+                    .map(|es| {
+                        es.iter()
+                            .map(|e| match e {
+                                tl::enums::MessageEntity::TextUrl(t) => {
+                                    format!("TextUrl(off={},len={},url={})", t.offset, t.length, t.url)
+                                }
+                                tl::enums::MessageEntity::Url(_) => "Url".into(),
+                                other => {
+                                    let s = format!("{:?}", other);
+                                    s.split('(').next().unwrap_or("?").to_string()
+                                }
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let preview: String = m.text().chars().take(30).collect();
+                println!(
+                    "[{}] id={} | text={:?} | media={} | entities=[{}]",
+                    stamp(t0),
+                    m.id(),
+                    preview,
+                    m.media().is_some(),
+                    kinds.join(", ")
+                );
+            }
+        }
     }
-
-    let _ = std::fs::remove_file(dir.join("tgtest.session"));
-    println!("[{}] done", stamp(t0));
 }

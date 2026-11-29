@@ -167,13 +167,63 @@ fn visible(notes: &[TgNote]) -> Vec<TgNote> {
     notes.iter().filter(|n| !n.hidden).cloned().collect()
 }
 
+/// Telegram keeps inline links as TextUrl entities over the plain text.
+/// Convert them into markdown-style [label](url) so the UI can render them.
+fn text_with_inline_links(raw: &str, entities: Option<&Vec<tl::enums::MessageEntity>>) -> String {
+    let Some(entities) = entities else {
+        return raw.to_string();
+    };
+    // map: utf16 offset (telegram units) -> char index
+    let mut u16_at_char: Vec<(usize, usize)> = Vec::with_capacity(raw.len() + 1);
+    let mut u: usize = 0;
+    for (ci, c) in raw.char_indices() {
+        u16_at_char.push((u, ci));
+        u += c.len_utf16();
+    }
+    u16_at_char.push((u, raw.len()));
+    let u16_to_char = |off: usize| -> usize {
+        let mut res = raw.len();
+        for &(uu, ci) in &u16_at_char {
+            if uu <= off {
+                res = ci;
+            } else {
+                break;
+            }
+        }
+        res
+    };
+    let mut spans: Vec<(usize, usize, String)> = Vec::new();
+    for e in entities {
+        if let tl::enums::MessageEntity::TextUrl(t) = e {
+            let start = u16_to_char(t.offset as usize);
+            let end = u16_to_char((t.offset + t.length) as usize);
+            if start < end && end <= raw.len() {
+                spans.push((start, end, t.url.clone()));
+            }
+        }
+        // Url entities (auto-detected links) are left as-is: the url is in the text
+    }
+    if spans.is_empty() {
+        return raw.to_string();
+    }
+    spans.sort_by(|a, b| b.0.cmp(&a.0)); // replace from the end
+    let mut s = raw.to_string();
+    for (start, end, url) in spans {
+        let label = s[start..end].to_string();
+        s.replace_range(start..end, &format!("[{}]({})", label, url));
+    }
+    s
+}
+
 async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
     let mut iter = client
         .iter_messages(tl::types::InputPeerSelf {})
         .limit(FETCH_LIMIT);
     let mut out = Vec::new();
     while let Some(m) = iter.next().await.map_err(|e| e.to_string())? {
-        let text = m.text().trim().to_string();
+        let text = text_with_inline_links(m.text(), m.fmt_entities())
+            .trim()
+            .to_string();
         if text.is_empty() {
             continue; // media-only messages (photos, videos, stickers) are not imported
         }
