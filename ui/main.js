@@ -715,7 +715,11 @@ $('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePi
 $('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
 
 listEl.addEventListener('click', (e) => {
-  if (e.target.closest('#tg-refresh')) { syncTg(true); return; }
+  if (e.target.closest('#tg-refresh')) {
+    e.stopPropagation(); // don't let the click reach the list pill-menu handler
+    syncTg(true);
+    return;
+  }
   const tgItem = e.target.closest('.note-item.tg');
   if (tgItem) { selectTg(Number(tgItem.dataset.tgId)); return; }
   const item = e.target.closest('.note-item');
