@@ -10,3 +10,4 @@
 
 # Misc
 *.log
+/tools/tgtest/target/

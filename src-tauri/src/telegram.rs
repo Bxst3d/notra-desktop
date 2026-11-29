@@ -43,6 +43,7 @@ struct TgState {
     password_token: Option<PasswordToken>,
     notes: Vec<TgNote>,
     last_fetch: Option<Instant>,
+    connecting: bool,
 }
 
 static TG: OnceLock<Mutex<TgState>> = OnceLock::new();
@@ -52,21 +53,42 @@ pub fn init(dir: PathBuf) {
     let _ = DIR.set(dir);
     let notes = load_notes();
     let _ = TG.set(Mutex::new(TgState { notes, ..Default::default() }));
-    // reconnect in the background if a session already exists
-    if creds().is_some() && session_path().exists() {
-        tauri::async_runtime::spawn(async move {
-            if let Ok(c) = build_client().await {
-                if c.is_authorized().await.unwrap_or(false) {
-                    let fetched = fetch_saved(&c).await.unwrap_or_default();
-                    let mut st = TG.get().unwrap().lock().unwrap();
-                    st.client = Some(c);
-                    st.notes = merge(st.notes.clone(), fetched);
-                    st.last_fetch = Some(Instant::now());
-                    save_notes(&st.notes);
-                }
-            }
-        });
+    ensure_reconnect();
+}
+
+// If a saved session exists but no client is live yet, reconnect in the background.
+fn ensure_reconnect() {
+    let should = {
+        let mut st = TG.get().unwrap().lock().unwrap();
+        let should = st.client.is_none()
+            && !st.connecting
+            && creds().is_some()
+            && session_path().exists();
+        if should {
+            st.connecting = true;
+        }
+        should
+    };
+    if !should {
+        return;
     }
+    tauri::async_runtime::spawn(async move {
+        if let Ok(c) = build_client().await {
+            if c.is_authorized().await.unwrap_or(false) {
+                let fetched = fetch_saved(&c).await.unwrap_or_default();
+                let mut st = TG.get().unwrap().lock().unwrap();
+                st.client = Some(c);
+                st.notes = merge(st.notes.clone(), fetched);
+                st.last_fetch = Some(Instant::now());
+                st.connecting = false;
+                save_notes(&st.notes);
+                return;
+            }
+        }
+        if let Some(st) = TG.get() {
+            st.lock().unwrap().connecting = false;
+        }
+    });
 }
 
 fn dir() -> PathBuf {
@@ -156,6 +178,9 @@ async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
 
 #[tauri::command]
 pub async fn tg_status() -> TgStatus {
+    if TG.get().is_some() {
+        ensure_reconnect();
+    }
     let Some(st) = TG.get().map(|m| m.lock().unwrap()) else {
         return TgStatus { connected: false, api_configured: false, count: 0 };
     };

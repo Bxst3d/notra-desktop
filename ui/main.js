@@ -90,7 +90,7 @@ function renderList() {
   }
   rest.forEach(addItem);
 
-  if (tgConnected) {
+  if (tgConnected || tgNotes.length) {
     const tgv = query
       ? tgNotes.filter((n) => n.text.toLowerCase().includes(query.toLowerCase()))
       : tgNotes;
@@ -110,10 +110,10 @@ function renderList() {
         '<div class="row1"><span class="n-title">' +
         '<svg class="icon tg-mark" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>' +
         '<span></span></span><span class="n-date"></span></div><div class="n-preview"></div>';
-      const lines = n.text.split('\n');
-      div.querySelector('.n-title span').textContent = lines[0] || '[медиа]';
+      const sp = tgSplit(n.text);
+      div.querySelector('.n-title span').textContent = sp.title;
       div.querySelector('.n-date').textContent = fmtDate(n.date * 1000);
-      div.querySelector('.n-preview').textContent = lines.slice(1).join(' ').slice(0, 140);
+      div.querySelector('.n-preview').textContent = sp.rest.replace(/\s+/g, ' ').slice(0, 140);
       frag.appendChild(div);
     });
   }
@@ -160,6 +160,28 @@ function selectNote(id) {
   renderList();
 }
 
+/* Short meaningful title for a TG message: ~44 chars of the first non-empty line,
+   cut on word boundary; the full text stays in the body. */
+function tgSplit(text) {
+  const lines = text.split('\n');
+  const firstIdx = lines.findIndex((l) => l.trim());
+  const first = firstIdx >= 0 ? lines[firstIdx].trim() : '';
+  if (!first) return { title: '[медиа]', rest: '' };
+  const words = first.split(/\s+/);
+  let title = '';
+  for (const w of words) {
+    if ((title + ' ' + w).trim().length > 44) break;
+    title = (title + ' ' + w).trim();
+  }
+  const used = title ? title.split(/\s+/).length : 0;
+  const restWords = words.slice(used).join(' ');
+  const rest = [restWords, ...lines.slice(firstIdx + 1)]
+    .filter((s) => s.trim())
+    .join('\n');
+  if (!title) title = first.slice(0, 44); // long single token (hash/url): hard cut
+  return { title: title.length < first.length ? title + '…' : title, rest };
+}
+
 function setEditorMode(mode) {
   const ro = mode === 'tg';
   $('note-title').readOnly = ro;
@@ -173,9 +195,9 @@ function selectTg(id) {
   currentId = null;
   tgViewId = id;
   setEditorMode('tg');
-  const lines = n.text.split('\n');
-  $('note-title').value = lines[0] || '';
-  $('note-body').value = lines.slice(1).join('\n');
+  const sp = tgSplit(n.text);
+  $('note-title').value = sp.title;
+  $('note-body').value = n.text;
   $('meta').textContent = 'Telegram · Saved Messages · ' + fmtDate(n.date * 1000);
   showEditor(true);
   updateButtons();
@@ -436,11 +458,11 @@ async function tgToNote(id) {
   const n = tgNotes.find((x) => x.id === Number(id));
   if (!n) return;
   const created = await invoke('create_note');
-  const lines = n.text.split('\n');
+  const sp = tgSplit(n.text);
   const saved = await invoke('save_note', {
     id: created.id,
-    title: lines[0].trim().slice(0, 60),
-    body: lines.slice(1).join('\n'),
+    title: sp.title.slice(0, 60),
+    body: n.text,
   });
   notes.unshift(saved);
   selectNote(saved.id);
@@ -685,6 +707,12 @@ window.addEventListener('blur', flushSave);
 /* ---------- init ---------- */
 
 window.__uitest = (mode) => {
+  if (window.__uitestRan) return;
+  window.__uitestRan = true;
+  __runUitest(mode);
+};
+
+function __runUitest(mode) {
   (async () => {
     if (!notes.length) {
       const n = await invoke('create_note');
@@ -715,6 +743,9 @@ window.__uitest = (mode) => {
       setTimeout(() => confirmDelete(), 200);
     } else if (mode === 'tg-modal') {
       setTimeout(() => openTgModal(), 200);
+    } else if (mode === 'tg-open') {
+      await syncTg();
+      if (tgNotes.length) setTimeout(() => selectTg(tgNotes[0].id), 200);
     }
   })();
 };
@@ -729,6 +760,7 @@ window.__uitest = (mode) => {
     /* telegram init failed — stays disconnected */
   }
   setInterval(syncTg, 60000);
+  setTimeout(syncTg, 4000); // give the background reconnect a moment, then re-sync
   if (notes.length) {
     selectNote(notes[0].id);
   } else {

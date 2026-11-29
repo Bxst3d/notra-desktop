@@ -126,11 +126,14 @@ fn main() {
             if let Ok(mode) = std::env::var("TASKS_UITEST") {
                 let window = app.get_webview_window("main").unwrap();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(1800));
-                    let _ = window.eval(&format!(
-                        "window.__uitest && window.__uitest({:?})",
-                        mode
-                    ));
+                    // page readiness varies; the JS side dedupes repeated calls
+                    for _ in 0..15 {
+                        std::thread::sleep(std::time::Duration::from_millis(700));
+                        let _ = window.eval(&format!(
+                            "window.__uitest && window.__uitest({:?})",
+                            mode
+                        ));
+                    }
                 });
             }
             Ok(())
