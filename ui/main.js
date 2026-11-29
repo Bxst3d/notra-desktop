@@ -382,6 +382,8 @@ document.addEventListener('contextmenu', (e) => {
     showMenu(e.clientX, e.clientY, [
       { label: 'Копировать текст', action: () => copyText(n ? n.text : '') },
       { label: 'Создать копию как заметку', action: () => tgToNote(id) },
+      { sep: true },
+      { label: 'Скрыть из списка', action: () => tgHide(id) },
     ]);
   } else if (item) {
     if (item.dataset.id !== currentId) selectNote(item.dataset.id);
@@ -409,7 +411,7 @@ function showCreatePill(x, y) {
   const refresh = ['M21 12a9 9 0 1 1-2.6-6.4', 'M21 3v6h-6'];
   if (tgConnected) {
     items.push(
-      { label: 'Обновить Telegram', ico: refresh, action: () => syncTg() },
+      { label: 'Обновить Telegram', ico: refresh, action: () => syncTg(true) },
       { label: 'Отключить Telegram', danger: true, action: () => tgDisconnect() },
     );
   } else {
@@ -468,23 +470,47 @@ async function tgToNote(id) {
   selectNote(saved.id);
 }
 
-async function syncTg() {
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)),
+  ]);
+}
+
+let tgSyncing = false;
+
+async function syncTg(force = false) {
+  if (tgSyncing) return;
+  tgSyncing = true;
+  const btn = $('tg-refresh');
+  if (btn) btn.classList.add('spinning');
   try {
-    const st = await invoke('tg_status');
+    const st = await withTimeout(invoke('tg_status'), 8000);
     tgConnected = st.connected;
-    const list = await invoke('tg_notes');
-    const changed = JSON.stringify(list) !== JSON.stringify(tgNotes);
+    const list = await withTimeout(invoke('tg_notes', { force }), 30000);
     tgNotes = list;
-    if (changed) {
-      if (tgViewId !== null && !tgNotes.find((x) => x.id === tgViewId)) {
-        tgViewId = null;
-        if (!currentId) showEditor(false);
-      }
-      renderList();
+    if (tgViewId !== null && !tgNotes.find((x) => x.id === tgViewId)) {
+      tgViewId = null;
+      if (!currentId) showEditor(false);
     }
+    renderList();
   } catch (_) {
-    /* telegram unavailable */
+    /* telegram unavailable or slow */
   }
+  tgSyncing = false;
+  const btn2 = $('tg-refresh');
+  if (btn2) btn2.classList.remove('spinning');
+}
+
+async function tgHide(id) {
+  try {
+    tgNotes = await invoke('tg_hide', { id: Number(id) });
+    if (tgViewId === Number(id)) {
+      tgViewId = null;
+      if (!currentId) showEditor(false);
+    }
+    renderList();
+  } catch (_) {}
 }
 
 async function tgDisconnect() {
@@ -614,7 +640,7 @@ $('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePi
 $('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
 
 listEl.addEventListener('click', (e) => {
-  if (e.target.closest('#tg-refresh')) { syncTg(); return; }
+  if (e.target.closest('#tg-refresh')) { syncTg(true); return; }
   const tgItem = e.target.closest('.note-item.tg');
   if (tgItem) { selectTg(Number(tgItem.dataset.tgId)); return; }
   const item = e.target.closest('.note-item');
@@ -746,6 +772,9 @@ function __runUitest(mode) {
     } else if (mode === 'tg-open') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => selectTg(tgNotes[0].id), 200);
+    } else if (mode === 'tg-hide') {
+      await syncTg();
+      if (tgNotes.length) setTimeout(() => tgHide(tgNotes[0].id), 200);
     }
   })();
 };

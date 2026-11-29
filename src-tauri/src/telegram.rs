@@ -20,6 +20,8 @@ pub struct TgNote {
     pub date: i64,
     pub text: String,
     pub media: bool,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 #[derive(Serialize)]
@@ -147,12 +149,18 @@ fn merge(old: Vec<TgNote>, new: Vec<TgNote>) -> Vec<TgNote> {
     let mut map: std::collections::HashMap<i64, TgNote> =
         old.into_iter().map(|n| (n.id, n)).collect();
     for n in new {
-        map.insert(n.id, n);
+        // local hides survive re-fetches: the message stays in Telegram, out of the list here
+        let hidden = map.get(&n.id).map(|o| o.hidden).unwrap_or(false);
+        map.insert(n.id, TgNote { hidden, ..n });
     }
     let mut v: Vec<TgNote> = map.into_values().collect();
     v.sort_by(|a, b| b.date.cmp(&a.date));
     v.truncate(KEEP_NOTES);
     v
+}
+
+fn visible(notes: &[TgNote]) -> Vec<TgNote> {
+    notes.iter().filter(|n| !n.hidden).cloned().collect()
 }
 
 async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
@@ -171,6 +179,7 @@ async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
             date: m.date().as_second(),
             text: if text.is_empty() { "[медиа]".into() } else { text },
             media,
+            hidden: false,
         });
     }
     Ok(out)
@@ -298,14 +307,16 @@ pub async fn tg_verify_password(password: String) -> Result<TgVerify, String> {
 }
 
 #[tauri::command]
-pub async fn tg_notes() -> Vec<TgNote> {
+pub async fn tg_notes(force: Option<bool>) -> Vec<TgNote> {
     let client = {
         let mut st = TG.get().unwrap().lock().unwrap();
         let Some(c) = st.client.clone() else {
-            return st.notes.clone();
+            return visible(&st.notes);
         };
-        if st.last_fetch.map(|t| t.elapsed() < FETCH_COOLDOWN).unwrap_or(false) {
-            return st.notes.clone();
+        if !force.unwrap_or(false)
+            && st.last_fetch.map(|t| t.elapsed() < FETCH_COOLDOWN).unwrap_or(false)
+        {
+            return visible(&st.notes);
         }
         st.last_fetch = Some(Instant::now());
         c
@@ -315,7 +326,17 @@ pub async fn tg_notes() -> Vec<TgNote> {
         st.notes = merge(st.notes.clone(), fetched);
         save_notes(&st.notes);
     }
-    TG.get().unwrap().lock().unwrap().notes.clone()
+    visible(&TG.get().unwrap().lock().unwrap().notes)
+}
+
+#[tauri::command]
+pub async fn tg_hide(id: i64) -> Vec<TgNote> {
+    let mut st = TG.get().unwrap().lock().unwrap();
+    if let Some(n) = st.notes.iter_mut().find(|n| n.id == id) {
+        n.hidden = true;
+    }
+    save_notes(&st.notes);
+    visible(&st.notes)
 }
 
 #[tauri::command]

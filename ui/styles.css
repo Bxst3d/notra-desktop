@@ -426,6 +426,11 @@ main {
 }
 .tg-head .tg-refresh:hover { background: var(--hover); color: var(--cream); }
 .tg-head .tg-refresh .icon { width: 13px; height: 13px; }
+.tg-refresh.spinning .icon { animation: tg-spin 0.8s linear infinite; }
+
+@keyframes tg-spin {
+  to { transform: rotate(360deg); }
+}
 
 .note-item.tg .n-title { display: flex; align-items: center; gap: 6px; }
 .note-item.tg .tg-mark {
