@@ -123,7 +123,11 @@ fn creds() -> Option<ApiCreds> {
 fn load_notes() -> Vec<TgNote> {
     std::fs::read(notes_path())
         .ok()
-        .and_then(|d| serde_json::from_slice(&d).ok())
+        .and_then(|d| serde_json::from_slice::<Vec<TgNote>>(&d).ok())
+        .map(|notes| {
+            // drop legacy "[медиа]" placeholders from older versions
+            notes.into_iter().filter(|n| n.text != "[медиа]").collect()
+        })
         .unwrap_or_default()
 }
 
@@ -170,15 +174,14 @@ async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
     let mut out = Vec::new();
     while let Some(m) = iter.next().await.map_err(|e| e.to_string())? {
         let text = m.text().trim().to_string();
-        let media = m.media().is_some();
-        if text.is_empty() && !media {
-            continue; // service / empty messages
+        if text.is_empty() {
+            continue; // media-only messages (photos, videos, stickers) are not imported
         }
         out.push(TgNote {
             id: m.id() as i64,
             date: m.date().as_second(),
-            text: if text.is_empty() { "[медиа]".into() } else { text },
-            media,
+            text,
+            media: m.media().is_some(),
             hidden: false,
         });
     }
