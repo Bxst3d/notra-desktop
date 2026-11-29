@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-const FETCH_LIMIT: usize = 80;
-const KEEP_NOTES: usize = 300;
+const FETCH_LIMIT: usize = 300;
+const KEEP_NOTES: usize = 1000;
 const FETCH_COOLDOWN: Duration = Duration::from_secs(15);
 
 #[derive(Serialize, Deserialize, Clone)]

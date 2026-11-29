@@ -1,6 +1,6 @@
 [package]
 name = "tasks"
-version = "1.4.0"
+version = "1.4.2"
 edition = "2021"
 description = "Chocolate-glass notes app in the Apple Notes spirit"
 
@@ -10,6 +10,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-opener = "2"
 grammers-client = "0.12"
 grammers-session = "0.12"
 serde = { version = "1", features = ["derive"] }

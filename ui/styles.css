@@ -310,6 +310,26 @@ main {
 }
 #note-body::placeholder { color: var(--cream-3); }
 
+/* read-only rendered view (Telegram messages): real links, selectable text */
+.note-body-view {
+  flex: 1;
+  margin-top: 8px;
+  font: 400 15px/1.65 var(--font);
+  letter-spacing: 0.005em;
+  color: var(--cream);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  cursor: default;
+}
+.note-body-view a {
+  color: var(--accent-strong);
+  text-decoration: underline dotted rgba(232, 210, 171, 0.5);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.note-body-view a:hover { text-decoration-style: solid; color: var(--accent); }
+
 /* focus lives in the caret, not in a box (Apple-style) */
 #note-title,
 #note-body { caret-color: var(--accent-strong); }

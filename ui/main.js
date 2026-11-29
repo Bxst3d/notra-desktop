@@ -139,6 +139,39 @@ function showEditor(show) {
 
 /* ---------- selection & editing ---------- */
 
+/* Build safe linkified content: text nodes + real anchors, no innerHTML */
+function linkified(text) {
+  const frag = document.createDocumentFragment();
+  const re = /https?:\/\/[^\s"'<>()\[\]{}]+|www\.[^\s"'<>()\[\]{}]+/g;
+  let last = 0;
+  let m;
+  const pushText = (t) => {
+    if (t) frag.appendChild(document.createTextNode(t));
+  };
+  while ((m = re.exec(text))) {
+    let url = m[0].replace(/[.,;:!?)\]}>»"']+$/, '');
+    const start = m.index;
+    const end = m.index + m[0].length;
+    pushText(text.slice(last, start));
+    const a = document.createElement('a');
+    a.textContent = url;
+    a.href = url.startsWith('www.') ? 'https://' + url : url;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      invoke('plugin:opener|open_url', { url: a.href }).catch(() => {});
+    });
+    frag.appendChild(a);
+    last = end;
+  }
+  pushText(text.slice(last));
+  return frag;
+}
+
+function noteUrls(n) {
+  return (n.title + '\n' + n.body).match(/https?:\/\/[^\s"'<>()\[\]{}]+/g) || [];
+}
+
 function selectNote(id) {
   flushSave();
   const n = noteById(id);
@@ -183,9 +216,10 @@ function tgSplit(text) {
 }
 
 function setEditorMode(mode) {
-  const ro = mode === 'tg';
-  $('note-title').readOnly = ro;
-  $('note-body').readOnly = ro;
+  const tg = mode === 'tg';
+  $('note-title').readOnly = tg;
+  $('note-body').hidden = tg;
+  $('note-body-view').hidden = !tg;
 }
 
 function selectTg(id) {
@@ -197,7 +231,7 @@ function selectTg(id) {
   setEditorMode('tg');
   const sp = tgSplit(n.text);
   $('note-title').value = sp.title;
-  $('note-body').value = n.text;
+  $('note-body-view').replaceChildren(linkified(n.text));
   $('meta').textContent = 'Telegram · Saved Messages · ' + fmtDate(n.date * 1000);
   showEditor(true);
   updateButtons();
@@ -388,8 +422,20 @@ document.addEventListener('contextmenu', (e) => {
   } else if (item) {
     if (item.dataset.id !== currentId) selectNote(item.dataset.id);
     const n = noteById(item.dataset.id);
+    const urls = n ? noteUrls(n) : [];
     showMenu(e.clientX, e.clientY, [
       { label: n && n.pinned ? 'Открепить' : 'Закрепить', action: () => togglePin() },
+      ...(urls.length
+        ? [
+            {
+              label: urls.length === 1 ? 'Открыть ссылку' : 'Открыть все ссылки (' + Math.min(urls.length, 5) + ')',
+              action: () =>
+                urls.slice(0, 5).forEach((u) =>
+                  invoke('plugin:opener|open_url', { url: u }).catch(() => {})
+                ),
+            },
+          ]
+        : []),
       { sep: true },
       { label: 'Удалить', danger: true, action: () => confirmDelete() },
     ]);
