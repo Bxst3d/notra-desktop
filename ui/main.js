@@ -863,6 +863,8 @@ function __runUitest(mode) {
       setTimeout(() => openTgModal(), 200);
     } else if (mode === 'quit') {
       setTimeout(() => openQuit(), 200);
+      // end-to-end check: confirm must actually destroy the window
+      setTimeout(() => $('q-confirm').click(), 1500);
     } else if (mode === 'tg-open') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => selectTg(tgNotes[0].id), 200);
