@@ -536,7 +536,7 @@ function renderTgHead() {
   if (btn) btn.classList.toggle('spinning', tgSyncing);
   head.classList.toggle('error', tgStatusFlash === 'error');
   if (tgStatusFlash === 'syncing') span.textContent = 'Telegram · синхронизация…';
-  else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено ✓';
+  else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено';
   else if (tgStatusFlash === 'error') span.textContent = 'Telegram · ошибка обновления';
   else span.textContent = 'Telegram · ' + tgNotes.length;
 }
