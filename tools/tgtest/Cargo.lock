@@ -1339,6 +1339,7 @@ name = "tgtest"
 version = "0.1.0"
 dependencies = [
  "grammers-client",
+ "grammers-mtproto",
  "grammers-session",
  "serde_json",
  "tokio",

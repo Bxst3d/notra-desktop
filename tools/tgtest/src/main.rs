@@ -1,91 +1,74 @@
-// Diagnostic: dump entity kinds of the last saved messages via the app session.
+// Diagnostic: test which MTProto transport passes the local DPI.
 
-use grammers_client::sender::SenderPool;
+use grammers_client::sender::{SenderPool, ConnectionParams};
 use grammers_client::{Client, tl};
+use grammers_mtproto::transport::{self, Transport};
 use grammers_session::storages::SqliteSession;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn stamp(t0: Instant) -> String {
     format!("{:>6}ms", t0.elapsed().as_millis())
 }
 
-use std::time::Instant;
+async fn try_transport(
+    name: &str,
+    factory: fn() -> Box<dyn Transport + Send>,
+    dir: &Path,
+    api_id: i32,
+    t0: Instant,
+) -> bool {
+    let session = Arc::new(
+        SqliteSession::open(dir.join(format!("tgtest-{name}.session")))
+            .await
+            .expect("session open"),
+    );
+    let mut params = ConnectionParams::default();
+    params.transport = Box::new(move || factory());
+    params.use_ipv6 = std::env::var("TG_IPV6").is_ok();
+    let SenderPool { runner, handle, .. } = SenderPool::with_configuration(session, api_id, params);
+    tokio::spawn(runner.run());
+    let client = Client::new(handle);
+    println!("[{}] {name}: client created", stamp(t0));
+    let res = tokio::time::timeout(Duration::from_secs(18), client.is_authorized()).await;
+    match res {
+        Ok(Ok(v)) => {
+            println!("[{}] {name}: WORKS (authorized={v})", stamp(t0));
+            true
+        }
+        Ok(Err(e)) => {
+            println!("[{}] {name}: transport passed, rpc error: {e}", stamp(t0));
+            true
+        }
+        Err(_) => {
+            println!("[{}] {name}: TIMEOUT — payload dropped", stamp(t0));
+            false
+        }
+    }
+}
 
 #[tokio::main]
 async fn main() {
     let t0 = Instant::now();
     let appdata = std::env::var("APPDATA").expect("APPDATA");
-    let dir = std::path::Path::new(&appdata).join("com.Bxst3d.tasks");
+    let dir = PathBuf::new().join(&appdata).join("com.Bxst3d.tasks");
     let creds: serde_json::Value = serde_json::from_slice(
         &std::fs::read(dir.join("telegram_api.json")).expect("telegram_api.json not found"),
     )
     .expect("bad creds");
     let api_id = creds["api_id"].as_i64().expect("api_id") as i32;
 
-    let session = Arc::new(
-        SqliteSession::open(dir.join("telegram.session"))
-            .await
-            .expect("session open"),
-    );
-    println!("[{}] session opened", stamp(t0));
-    let SenderPool { runner, handle, .. } = SenderPool::new(Arc::clone(&session), api_id);
-    tokio::spawn(runner.run());
-    let client = Client::new(handle);
-    println!("[{}] client created", stamp(t0));
-
-    match tokio::time::timeout(Duration::from_secs(20), client.is_authorized()).await {
-        Ok(Ok(v)) => println!("[{}] authorized={}", stamp(t0), v),
-        Ok(Err(e)) => println!("[{}] auth error: {e}", stamp(t0)),
-        Err(_) => println!("[{}] TIMEOUT on is_authorized", stamp(t0)),
-    }
-
-    let mut iter = client
-        .iter_messages(tl::types::InputPeerSelf {})
-        .limit(12);
-    println!("[{}] fetching last 12 messages...", stamp(t0));
-    loop {
-        match tokio::time::timeout(Duration::from_secs(25), iter.next()).await {
-            Err(_) => {
-                println!("[{}] TIMEOUT on next()", stamp(t0));
-                break;
-            }
-            Ok(Err(e)) => {
-                println!("[{}] iter error: {e}", stamp(t0));
-                break;
-            }
-            Ok(Ok(None)) => {
-                println!("[{}] end of stream", stamp(t0));
-                break;
-            }
-            Ok(Ok(Some(m))) => {
-                let kinds: Vec<String> = m
-                    .fmt_entities()
-                    .map(|es| {
-                        es.iter()
-                            .map(|e| match e {
-                                tl::enums::MessageEntity::TextUrl(t) => {
-                                    format!("TextUrl(off={},len={},url={})", t.offset, t.length, t.url)
-                                }
-                                tl::enums::MessageEntity::Url(_) => "Url".into(),
-                                other => {
-                                    let s = format!("{:?}", other);
-                                    s.split('(').next().unwrap_or("?").to_string()
-                                }
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let preview: String = m.text().chars().take(30).collect();
-                println!(
-                    "[{}] id={} | text={:?} | media={} | entities=[{}]",
-                    stamp(t0),
-                    m.id(),
-                    preview,
-                    m.media().is_some(),
-                    kinds.join(", ")
-                );
-            }
+    let factories: Vec<(&str, fn() -> Box<dyn Transport + Send>)> = vec![
+        ("abridged", || Box::new(transport::Abridged::new())),
+        ("intermediate", || Box::new(transport::Intermediate::new())),
+        ("full", || Box::new(transport::Full::new())),
+    ];
+    for (name, factory) in factories {
+        let ok = try_transport(name, factory, &dir, api_id, t0).await;
+        if ok {
+            println!("[{}] WINNER: {name}", stamp(t0));
+            break;
         }
     }
 }

@@ -1,9 +1,10 @@
 // Telegram Saved Messages sync via MTProto (grammers 0.12).
-// Session lives in telegram.session (SQLite); notes cache in telegram.json.
+// Session lives in telegram.session (SQLite); notes cache in telegram.json;
+// connection settings (working proxy) in telegram_settings.json.
 
 use grammers_client::client::{LoginToken, PasswordToken};
-use grammers_client::sender::SenderPool;
-use grammers_client::{Client, SignInError, tl};
+use grammers_client::sender::ConnectionParams;
+use grammers_client::{Client, SenderPool, SignInError, tl};
 use grammers_session::storages::SqliteSession;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -13,6 +14,14 @@ use std::time::{Duration, Instant};
 const FETCH_LIMIT: usize = 300;
 const KEEP_NOTES: usize = 1000;
 const FETCH_COOLDOWN: Duration = Duration::from_secs(15);
+const CONNECT_PROBE_TIMEOUT: Duration = Duration::from_secs(12);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(45);
+// tried in order when the direct connection is dropped by DPI
+const PROXY_CANDIDATES: [&str; 3] = [
+    "socks5://127.0.0.1:10808",
+    "socks5://127.0.0.1:7890",
+    "socks5://127.0.0.1:10809",
+];
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct TgNote {
@@ -45,7 +54,6 @@ struct TgState {
     password_token: Option<PasswordToken>,
     notes: Vec<TgNote>,
     last_fetch: Option<Instant>,
-    connecting: bool,
 }
 
 static TG: OnceLock<Mutex<TgState>> = OnceLock::new();
@@ -55,42 +63,6 @@ pub fn init(dir: PathBuf) {
     let _ = DIR.set(dir);
     let notes = load_notes();
     let _ = TG.set(Mutex::new(TgState { notes, ..Default::default() }));
-    ensure_reconnect();
-}
-
-// If a saved session exists but no client is live yet, reconnect in the background.
-fn ensure_reconnect() {
-    let should = {
-        let mut st = TG.get().unwrap().lock().unwrap();
-        let should = st.client.is_none()
-            && !st.connecting
-            && creds().is_some()
-            && session_path().exists();
-        if should {
-            st.connecting = true;
-        }
-        should
-    };
-    if !should {
-        return;
-    }
-    tauri::async_runtime::spawn(async move {
-        if let Ok(c) = build_client().await {
-            if c.is_authorized().await.unwrap_or(false) {
-                let fetched = fetch_saved(&c).await.unwrap_or_default();
-                let mut st = TG.get().unwrap().lock().unwrap();
-                st.client = Some(c);
-                st.notes = merge(st.notes.clone(), fetched);
-                st.last_fetch = Some(Instant::now());
-                st.connecting = false;
-                save_notes(&st.notes);
-                return;
-            }
-        }
-        if let Some(st) = TG.get() {
-            st.lock().unwrap().connecting = false;
-        }
-    });
 }
 
 fn dir() -> PathBuf {
@@ -109,6 +81,10 @@ fn api_path() -> PathBuf {
     dir().join("telegram_api.json")
 }
 
+fn settings_path() -> PathBuf {
+    dir().join("telegram_settings.json")
+}
+
 #[derive(Serialize, Deserialize)]
 struct ApiCreds {
     api_id: i32,
@@ -118,6 +94,27 @@ struct ApiCreds {
 fn creds() -> Option<ApiCreds> {
     let data = std::fs::read(api_path()).ok()?;
     serde_json::from_slice(&data).ok()
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct TgSettings {
+    #[serde(default)]
+    proxy: String,
+}
+
+fn load_proxy() -> Option<String> {
+    std::fs::read(settings_path())
+        .ok()
+        .and_then(|d| serde_json::from_slice::<TgSettings>(&d).ok())
+        .map(|s| s.proxy)
+        .filter(|p| !p.trim().is_empty())
+}
+
+fn save_proxy(proxy: &str) {
+    let s = TgSettings { proxy: proxy.trim().to_string() };
+    if let Ok(d) = serde_json::to_vec_pretty(&s) {
+        let _ = std::fs::write(settings_path(), d);
+    }
 }
 
 fn load_notes() -> Vec<TgNote> {
@@ -137,16 +134,66 @@ fn save_notes(notes: &[TgNote]) {
     }
 }
 
-async fn build_client() -> Result<Client, String> {
+async fn build_client(proxy: Option<&str>) -> Result<Client, String> {
     let creds = creds().ok_or("Сначала укажите API ID и API Hash")?;
     let session = Arc::new(
         SqliteSession::open(session_path())
             .await
             .map_err(|e| e.to_string())?,
     );
-    let SenderPool { runner, handle, .. } = SenderPool::new(session, creds.api_id);
+    let mut params = ConnectionParams::default();
+    if let Some(p) = proxy {
+        params.proxy_url = Some(p.to_string());
+    }
+    let SenderPool { runner, handle, .. } =
+        SenderPool::with_configuration(session, creds.api_id, params);
     tauri::async_runtime::spawn(runner.run());
     Ok(Client::new(handle))
+}
+
+/// Connect and verify the transport actually passes (bounded probe).
+async fn connect_client(proxy: Option<&str>) -> Result<Client, String> {
+    let client = build_client(proxy).await?;
+    match tokio::time::timeout(CONNECT_PROBE_TIMEOUT, client.is_authorized()).await {
+        Ok(_) => Ok(client),
+        Err(_) => Err("таймаут подключения".into()),
+    }
+}
+
+/// Return a client whose transport passes plus whether the session is authorized.
+/// Direct connection first, then the common local SOCKS ports.
+async fn ensure_client() -> Result<(Client, bool), String> {
+    let cached = TG.get().unwrap().lock().unwrap().client.clone();
+    if let Some(c) = cached {
+        let authorized = client_authorized(&c).await;
+        return Ok((c, authorized));
+    }
+    let mut candidates: Vec<Option<String>> = vec![load_proxy()];
+    candidates.extend(PROXY_CANDIDATES.iter().map(|p| Some(p.to_string())));
+    let mut tried: Vec<String> = Vec::new();
+    for cand in candidates {
+        let key = cand.clone().unwrap_or_default();
+        if tried.contains(&key) {
+            continue;
+        }
+        tried.push(key.clone());
+        match connect_client(cand.as_deref()).await {
+            Ok(c) => {
+                let authorized = client_authorized(&c).await;
+                save_proxy(cand.as_deref().unwrap_or(""));
+                TG.get().unwrap().lock().unwrap().client = Some(c.clone());
+                return Ok((c, authorized));
+            }
+            Err(e) => {
+                println!("[tg] transport failed ({}): {}", key, e);
+            }
+        }
+    }
+    Err("Не удалось подключиться к Telegram — проверь сеть или включи прокси/VPN".into())
+}
+
+async fn client_authorized(client: &Client) -> bool {
+    client.is_authorized().await.unwrap_or(false)
 }
 
 fn merge(old: Vec<TgNote>, new: Vec<TgNote>) -> Vec<TgNote> {
@@ -161,10 +208,6 @@ fn merge(old: Vec<TgNote>, new: Vec<TgNote>) -> Vec<TgNote> {
     v.sort_by(|a, b| b.date.cmp(&a.date));
     v.truncate(KEEP_NOTES);
     v
-}
-
-fn visible(notes: &[TgNote]) -> Vec<TgNote> {
-    notes.iter().filter(|n| !n.hidden).cloned().collect()
 }
 
 /// Telegram keeps inline links as TextUrl entities over the plain text.
@@ -240,17 +283,18 @@ async fn fetch_saved(client: &Client) -> Result<Vec<TgNote>, String> {
 
 #[tauri::command]
 pub async fn tg_status() -> TgStatus {
-    if TG.get().is_some() {
-        ensure_reconnect();
-    }
     let Some(st) = TG.get().map(|m| m.lock().unwrap()) else {
         return TgStatus { connected: false, api_configured: false, count: 0 };
     };
     TgStatus {
         connected: st.client.is_some(),
         api_configured: creds().is_some(),
-        count: st.notes.len(),
+        count: visible(&st.notes).len(),
     }
+}
+
+fn visible(notes: &[TgNote]) -> Vec<TgNote> {
+    notes.iter().filter(|n| !n.hidden).cloned().collect()
 }
 
 #[tauri::command]
@@ -274,15 +318,7 @@ pub async fn tg_request_code(phone: String) -> Result<(), String> {
     if phone.is_empty() {
         return Err("Укажите номер телефона в международном формате".into());
     }
-    let existing = TG.get().unwrap().lock().unwrap().client.clone();
-    let client = match existing {
-        Some(c) => c,
-        None => {
-            let c = build_client().await?;
-            TG.get().unwrap().lock().unwrap().client = Some(c.clone());
-            c
-        }
-    };
+    let (client, _) = ensure_client().await?;
     let creds = creds().ok_or("Сначала укажите API ID и API Hash")?;
     let token = client
         .request_login_code(&phone, &creds.api_hash)
@@ -361,24 +397,31 @@ pub async fn tg_verify_password(password: String) -> Result<TgVerify, String> {
 
 #[tauri::command]
 pub async fn tg_notes(force: Option<bool>) -> Result<Vec<TgNote>, String> {
-    let client = {
+    let (client, authorized) = ensure_client().await?;
+    if !authorized {
+        return Ok(visible(&TG.get().unwrap().lock().unwrap().notes));
+    }
+    let should_fetch = {
         let mut st = TG.get().unwrap().lock().unwrap();
-        let Some(c) = st.client.clone() else {
-            return Ok(visible(&st.notes));
-        };
-        if !force.unwrap_or(false)
-            && st.last_fetch.map(|t| t.elapsed() < FETCH_COOLDOWN).unwrap_or(false)
-        {
-            return Ok(visible(&st.notes));
+        let elapsed = st
+            .last_fetch
+            .map(|t| t.elapsed())
+            .unwrap_or(FETCH_COOLDOWN + Duration::from_secs(1));
+        let do_it = force.unwrap_or(false) || elapsed >= FETCH_COOLDOWN;
+        if do_it {
+            st.last_fetch = Some(Instant::now());
         }
-        st.last_fetch = Some(Instant::now());
-        c
+        do_it
     };
-    let fetched = fetch_saved(&client).await?;
-    let mut st = TG.get().unwrap().lock().unwrap();
-    st.notes = merge(st.notes.clone(), fetched);
-    save_notes(&st.notes);
-    Ok(visible(&st.notes))
+    if should_fetch {
+        let fetched = tokio::time::timeout(FETCH_TIMEOUT, fetch_saved(&client))
+            .await
+            .map_err(|_| "таймаут синхронизации — сеть до Telegram недоступна")??;
+        let mut st = TG.get().unwrap().lock().unwrap();
+        st.notes = merge(st.notes.clone(), fetched);
+        save_notes(&st.notes);
+    }
+    Ok(visible(&TG.get().unwrap().lock().unwrap().notes))
 }
 
 #[tauri::command]
