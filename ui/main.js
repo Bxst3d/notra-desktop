@@ -676,9 +676,38 @@ async function togglePin() {
 
 /* ---------- events ---------- */
 
-$('btn-close').addEventListener('click', () => appWindow.close());
+$('btn-close').addEventListener('click', () => openQuit());
 $('btn-min').addEventListener('click', () => appWindow.minimize());
 $('btn-max').addEventListener('click', () => appWindow.toggleMaximize());
+
+let quitting = false;
+
+async function openQuit() {
+  $('quit-overlay').hidden = false;
+  $('q-confirm').focus();
+}
+
+function closeQuit() {
+  $('quit-overlay').hidden = true;
+}
+
+$('q-cancel').addEventListener('click', closeQuit);
+$('q-confirm').addEventListener('click', async () => {
+  quitting = true;
+  flushSave();
+  closeQuit();
+  await appWindow.close();
+});
+$('quit-overlay').addEventListener('pointerdown', (e) => {
+  if (e.target === $('quit-overlay')) closeQuit();
+});
+
+// Alt+F4 and system close requests go through the same confirmation
+appWindow.onCloseRequested((event) => {
+  if (quitting) return;
+  event.preventDefault();
+  openQuit();
+});
 
 $('btn-new').addEventListener('click', (e) => { e.currentTarget.blur(); newNote(); });
 $('btn-create').addEventListener('click', () => newNote());
@@ -722,6 +751,16 @@ $('search').addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (!$('quit-overlay').hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeQuit();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      $('q-confirm').click();
+    }
+    return;
+  }
   if (!$('tg-overlay').hidden) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -752,9 +791,12 @@ document.addEventListener('keydown', (e) => {
     document.activeElement === $('note-body') ||
     document.activeElement === $('search');
 
-  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyN') {
+  if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyN' || e.code === 'KeyT')) {
     e.preventDefault();
     newNote();
+  } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyW') {
+    e.preventDefault();
+    openQuit();
   } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') {
     e.preventDefault();
     $('search').focus();
@@ -815,6 +857,8 @@ function __runUitest(mode) {
       setTimeout(() => confirmDelete(), 200);
     } else if (mode === 'tg-modal') {
       setTimeout(() => openTgModal(), 200);
+    } else if (mode === 'quit') {
+      setTimeout(() => openQuit(), 200);
     } else if (mode === 'tg-open') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => selectTg(tgNotes[0].id), 200);

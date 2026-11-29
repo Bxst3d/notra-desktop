@@ -128,7 +128,7 @@ fn main() {
                 let window = app.get_webview_window("main").unwrap();
                 std::thread::spawn(move || {
                     // page readiness varies; the JS side dedupes repeated calls
-                    for _ in 0..15 {
+                    for _ in 0..45 {
                         std::thread::sleep(std::time::Duration::from_millis(700));
                         let _ = window.eval(&format!(
                             "window.__uitest && window.__uitest({:?})",

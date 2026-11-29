@@ -90,21 +90,26 @@ body {
   padding: 0 14px 0 16px;
 }
 
-.traffic { display: flex; gap: 8px; margin-right: 6px; }
+.win-controls { display: flex; gap: 2px; margin-right: 6px; }
 
-.tl {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 0.5px solid rgba(0, 0, 0, 0.25);
+.wc {
+  width: 30px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cream-3);
   padding: 0;
-  transition: filter 0.12s ease, transform 0.08s ease;
+  transition: background 0.18s ease, color 0.18s ease;
 }
-.tl:active { transform: scale(0.92); }
-.tl-close { background: var(--tl-close); }
-.tl-min { background: var(--tl-min); }
-.tl-max { background: var(--tl-max); }
-.traffic:hover .tl { filter: brightness(0.92); }
+.wc:hover { background: var(--hover); color: var(--cream); }
+.wc:active { background: rgba(255, 244, 230, 0.10); }
+.wc .icon { width: 13px; height: 13px; stroke-width: 1.5; }
+
+.wc-close:hover { background: rgba(224, 109, 85, 0.16); color: #ffa38f; }
+.wc-close:active { background: rgba(224, 109, 85, 0.26); }
 
 .search-wrap {
   position: relative;
@@ -466,18 +471,6 @@ main {
 
 /* ---------- telegram connect modal ---------- */
 
-#tg-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgba(16, 11, 7, 0.42);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  display: grid;
-  place-items: center;
-  animation: overlay-in 0.16s ease both;
-}
-
 .dlg-sub { margin-top: 6px; font-size: 12.5px; color: var(--cream-2); }
 
 .tg-step { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
@@ -534,9 +527,11 @@ main {
 .ctx-menu.pill .ctx-item .ctx-ico { width: 14px; height: 14px; stroke-width: 1.8; color: var(--cream-2); }
 .ctx-menu.pill .ctx-item:hover:not(:disabled) .ctx-ico { color: var(--cream); }
 
-/* ---------- delete confirmation dialog ---------- */
+/* ---------- modals: delete confirm, telegram connect, quit confirm ---------- */
 
-#modal-overlay {
+#modal-overlay,
+#tg-overlay,
+#quit-overlay {
   position: fixed;
   inset: 0;
   z-index: 200;
