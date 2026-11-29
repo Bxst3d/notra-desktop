@@ -4,20 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tasks</title>
-  <link rel="stylesheet" href="styles.css?v=143">
+  <link rel="stylesheet" href="styles.css?v=144">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
-    <div class="win-controls">
-      <button class="wc" id="btn-min" aria-label="Свернуть окно" title="Свернуть">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
-      </button>
-      <button class="wc" id="btn-max" aria-label="Развернуть окно" title="Развернуть">
-        <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-      </button>
-      <button class="wc wc-close" id="btn-close" aria-label="Закрыть окно" title="Закрыть">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
+    <div class="traffic">
+      <button class="tl tl-close" id="btn-close" aria-label="Закрыть окно"></button>
+      <button class="tl tl-min" id="btn-min" aria-label="Свернуть окно"></button>
+      <button class="tl tl-max" id="btn-max" aria-label="Развернуть окно"></button>
     </div>
 
     <div class="search-wrap">
