@@ -1,0 +1,42 @@
+name: Release
+
+# A pushed tag like v1.5.0 builds the installer and attaches it to a draft release.
+# The tag must match the version in src-tauri/tauri.conf.json.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+      # no package.json in this repo: the action installs the Tauri CLI itself and needs Node for that
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - id: build
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Tasks ${{ github.ref_name }}
+          releaseBody: "Assets: установщик для Windows и portable-версия. Требуется Windows 10/11 x64."
+          releaseDraft: true
+          args: --bundles nsis
+          uploadUpdaterJson: false
+      - name: Portable
+        run: Compress-Archive -Path src-tauri/target/release/tasks.exe -DestinationPath "Tasks-${{ steps.build.outputs.appVersion }}-portable.zip"
+      - name: Attach the portable build
+        run: gh release upload "${{ github.ref_name }}" "Tasks-${{ steps.build.outputs.appVersion }}-portable.zip"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

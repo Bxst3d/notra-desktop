@@ -11,3 +11,23 @@
 # Misc
 *.log
 /tools/tgtest/target/
+
+# Secrets and local data — never commit these
+*.session
+*.session-*
+*.enc
+*.key
+telegram_api.json
+telegram.json
+telegram_settings.json
+notes.json
+notes.json.bak
+settings.json
+.env
+.env.*
+.strix/
+strix_runs/
+
+# Local agent/tool state
+.zcode/
+.taste-skill/
