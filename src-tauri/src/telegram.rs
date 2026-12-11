@@ -297,6 +297,25 @@ fn visible(notes: &[TgNote]) -> Vec<TgNote> {
     notes.iter().filter(|n| !n.hidden).cloned().collect()
 }
 
+#[derive(Serialize)]
+pub struct TgCache {
+    pub notes: Vec<TgNote>,
+    /// credentials and session exist: an empty cache then means "not fetched yet", not "not connected"
+    pub set_up: bool,
+}
+
+/// Cached messages straight from memory — no network, so the list can render at startup.
+#[tauri::command]
+pub async fn tg_cached() -> TgCache {
+    let Some(st) = TG.get().map(|m| m.lock().unwrap()) else {
+        return TgCache { notes: Vec::new(), set_up: false };
+    };
+    TgCache {
+        notes: visible(&st.notes),
+        set_up: creds().is_some() && session_path().exists(),
+    }
+}
+
 #[tauri::command]
 pub async fn tg_setup(api_id: String, api_hash: String) -> Result<(), String> {
     let id: i32 = api_id

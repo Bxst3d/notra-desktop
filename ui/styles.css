@@ -308,6 +308,7 @@ main {
   letter-spacing: 0.005em;
   min-height: 300px;
 }
+#note-body { tab-size: 4; }
 #note-body::placeholder { color: var(--cream-3); }
 
 /* read-only rendered view (Telegram messages): real links, selectable text */
@@ -319,6 +320,7 @@ main {
   color: var(--cream);
   white-space: pre-wrap;
   word-break: break-word;
+  tab-size: 4;
   user-select: text;
   cursor: default;
 }
@@ -466,6 +468,32 @@ main {
 
 .tg-head.error span { color: #ff9b85; }
 .tg-head.updated span { color: var(--cream-2); }
+
+/* skeleton rows while the first Telegram sync is on its way */
+.sk-item { padding: 8px 12px 9px; margin-bottom: 1px; }
+.sk-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sk {
+  position: relative;
+  overflow: hidden;
+  height: 11px;
+  border-radius: 6px;
+  background: rgba(255, 244, 230, 0.09);
+}
+.sk-date { width: 46px; flex-shrink: 0; }
+.sk-line + .sk { margin-top: 8px; }
+.sk + .sk { margin-top: 6px; }
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 230, 0.15), transparent);
+  transform: translateX(-100%);
+  animation: sk-sweep 1.5s ease-in-out infinite;
+}
+
+@keyframes sk-sweep {
+  to { transform: translateX(100%); }
+}
 
 /* ---------- telegram connect modal ---------- */
 

@@ -151,6 +151,7 @@ fn main() {
             telegram::tg_verify,
             telegram::tg_verify_password,
             telegram::tg_notes,
+            telegram::tg_cached,
             telegram::tg_hide,
             telegram::tg_disconnect
         ])

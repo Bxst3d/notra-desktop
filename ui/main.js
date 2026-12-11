@@ -14,6 +14,7 @@ let dirty = false;
 let tgNotes = [];
 let tgConnected = false;
 let tgViewId = null;
+let tgLoading = false; // first sync still on its way and nothing cached to show
 
 /* ---------- helpers ---------- */
 
@@ -90,7 +91,7 @@ function renderList() {
   }
   rest.forEach(addItem);
 
-  if (tgConnected || tgNotes.length) {
+  if (tgConnected || tgNotes.length || tgLoading) {
     const tgv = query
       ? tgNotes.filter((n) => n.text.toLowerCase().includes(query.toLowerCase()))
       : tgNotes;
@@ -101,6 +102,18 @@ function renderList() {
       '<button id="tg-refresh" class="tg-refresh" title="Обновить" aria-label="Обновить Telegram">' +
       '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>';
     frag.appendChild(head);
+    if (tgLoading && !tgNotes.length) {
+      // skeleton rows while the messages are still on their way
+      [[46, 92, 52], [68, 88, 30], [38, 90, 64], [58, 86, 44], [50, 92, 24]].forEach((w) => {
+        const div = document.createElement('div');
+        div.className = 'sk-item';
+        div.setAttribute('aria-hidden', 'true');
+        div.innerHTML =
+          '<div class="sk-line"><span class="sk" style="width:' + w[0] + '%"></span><span class="sk sk-date"></span></div>' +
+          '<div class="sk" style="width:' + w[1] + '%"></div><div class="sk" style="width:' + w[2] + '%"></div>';
+        frag.appendChild(div);
+      });
+    }
     tgv.forEach((n) => {
       const div = document.createElement('div');
       div.className = 'note-item tg' + (n.id === tgViewId ? ' selected' : '');
@@ -121,7 +134,7 @@ function renderList() {
   listEl.appendChild(frag);
   renderTgHead();
   $('list-count').textContent = filtered.length ? String(filtered.length) : '';
-  $('list-empty').hidden = filtered.length > 0;
+  $('list-empty').hidden = filtered.length > 0 || (tgLoading && !tgNotes.length);
   $('list-empty').querySelector('p').textContent =
     query && !filtered.length ? 'Ничего не найдено' : 'Нет заметок';
 }
@@ -584,13 +597,14 @@ function renderTgHead() {
   if (!head) return;
   const span = head.querySelector('span');
   const btn = head.querySelector('#tg-refresh');
-  if (btn) btn.classList.toggle('spinning', tgSyncing);
+  if (btn) btn.classList.toggle('spinning', tgSyncing || tgLoading);
   head.classList.toggle('error', tgStatusFlash === 'error' || tgStatusFlash === 'open-err');
   if (tgStatusFlash === 'syncing') span.textContent = 'Telegram · синхронизация…';
   else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено';
   else if (tgStatusFlash === 'error') span.textContent = 'Telegram · ошибка обновления';
   else if (tgStatusFlash === 'opened') span.textContent = 'Telegram · ссылка открыта';
   else if (tgStatusFlash === 'open-err') span.textContent = 'Telegram · не удалось открыть ссылку';
+  else if (tgLoading && !tgNotes.length) span.textContent = 'Telegram · загрузка…';
   else span.textContent = 'Telegram · ' + tgNotes.length;
 }
 
@@ -611,14 +625,12 @@ async function syncTg(force = false, interactive = true) {
       if (!currentId) showEditor(false);
     }
     if (interactive) tgStatusFlash = 'updated';
-    renderList();
   } catch (e) {
-    if (interactive) {
-      tgStatusFlash = 'error';
-      renderTgHead();
-    }
+    if (interactive) tgStatusFlash = 'error';
   }
+  tgLoading = false; // the first sync settled: skeletons give way to notes, or to nothing
   tgSyncing = false;
+  renderList();
   if (interactive && tgStatusFlash === 'updated') {
     setTimeout(() => {
       if (tgStatusFlash === 'updated') {
@@ -779,12 +791,19 @@ function closeQuit() {
   $('quit-overlay').hidden = true;
 }
 
-$('q-cancel').addEventListener('click', closeQuit);
-$('q-confirm').addEventListener('click', async () => {
+// close without asking: the pending edit reaches the disk before the window goes away
+async function quitNow() {
   quitting = true;
-  flushSave();
-  closeQuit();
+  clearTimeout(saveTimer);
+  if (dirty && currentId) await persist().catch(() => {});
+  dirty = false;
   await appWindow.close();
+}
+
+$('q-cancel').addEventListener('click', closeQuit);
+$('q-confirm').addEventListener('click', () => {
+  closeQuit();
+  quitNow();
 });
 $('quit-overlay').addEventListener('pointerdown', (e) => {
   if (e.target === $('quit-overlay')) closeQuit();
@@ -821,6 +840,41 @@ listEl.addEventListener('click', (e) => {
 
 $('note-title').addEventListener('input', onEdit);
 $('note-body').addEventListener('input', onEdit);
+
+/* Tab / Shift+Tab in the body: indent / unindent. A selection spanning lines shifts whole lines. */
+$('note-body').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  const el = e.target;
+  const v = el.value;
+  const s = el.selectionStart;
+  const end = el.selectionEnd;
+  // insertText keeps the step in the editor's own undo history (Ctrl+Z)
+  const put = (text) => {
+    if (!document.execCommand('insertText', false, text)) {
+      el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  if (!e.shiftKey && !v.slice(s, end).includes('\n')) {
+    put('\t');
+    return;
+  }
+  const from = v.lastIndexOf('\n', s - 1) + 1;
+  let to = end;
+  if (to > s && v[to - 1] === '\n') to--; // ends at a line start: that line is only touched
+  if (e.shiftKey) {
+    const nl = v.indexOf('\n', to);
+    to = nl < 0 ? v.length : nl;
+  }
+  const block = v.slice(from, to);
+  const out = e.shiftKey ? block.replace(/^(\t| {1,4})/gm, '') : block.replace(/^/gm, '\t');
+  if (out === block) return; // nothing to unindent: don't touch the note
+  el.setSelectionRange(from, to);
+  put(out);
+  const after = el.selectionStart;
+  el.setSelectionRange(from, after);
+});
 
 $('search').addEventListener('input', (e) => {
   query = e.target.value.trim();
@@ -888,7 +942,7 @@ document.addEventListener('keydown', (e) => {
     newNote();
   } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyW') {
     e.preventDefault();
-    openQuit();
+    quitNow();
   } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') {
     e.preventDefault();
     $('search').focus();
@@ -983,6 +1037,76 @@ function __runUitest(mode) {
     } else if (mode === 'tg-hide') {
       await syncTg();
       if (tgNotes.length) setTimeout(() => tgHide(tgNotes[0].id), 200);
+    } else if (mode === 'tg-cache-check') {
+      await new Promise((r) => setTimeout(r, 1500));
+      appWindow.setTitle(`TGCACHE n=${tgNotes.length} loading=${tgLoading}`);
+    } else if (mode === 'tg-skeleton') {
+      await new Promise((r) => setTimeout(r, 1200));
+      tgSyncing = true; // hold the state for the screenshot: the background sync stays out
+      tgLoading = true;
+      tgNotes = [];
+      tgConnected = true;
+      renderList();
+      $('list-scroll').scrollTop = $('list-scroll').scrollHeight; // bring the section into view
+    } else if (mode === 'tab-view') {
+      await new Promise((r) => setTimeout(r, 1200));
+      const n = await invoke('create_note'); // throwaway note for a screenshot; its id goes to the title
+      notes.unshift(n);
+      selectNote(n.id);
+      $('note-title').value = 'План на неделю';
+      $('note-body').value =
+        'Понедельник\n\tКупить кофе в зёрнах\n\tПозвонить мастеру\n\t\tСогласовать время\nВторник\n\tСдать отчёт';
+      appWindow.setTitle('TABVIEW ' + n.id);
+    } else if (mode === 'tab') {
+      await new Promise((r) => setTimeout(r, 1200));
+      const n = await invoke('create_note'); // throwaway note, deleted below
+      notes.unshift(n);
+      selectNote(n.id);
+      const el = $('note-body');
+      el.focus();
+      const key = (shiftKey) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey, bubbles: true, cancelable: true })
+        );
+      const steps = [];
+      const check = (name, want) =>
+        steps.push(el.value === want ? name + ':ok' : name + ':FAIL ' + JSON.stringify(el.value));
+      el.value = 'a\nb\nc';
+      el.setSelectionRange(0, 0);
+      key(false);
+      check('caret', '\ta\nb\nc');
+      document.execCommand('undo');
+      check('undo', 'a\nb\nc');
+      el.value = 'a\nb\nc';
+      el.setSelectionRange(3, el.value.length);
+      key(false);
+      check('multi', 'a\n\tb\n\tc');
+      el.setSelectionRange(el.value.length, el.value.length);
+      key(true);
+      check('unindent', 'a\n\tb\nc');
+      el.value = '    x';
+      el.setSelectionRange(5, 5);
+      key(true);
+      check('spaces', 'x');
+      el.value = 'b';
+      el.setSelectionRange(1, 1);
+      key(true);
+      check('noop', 'b');
+      clearTimeout(saveTimer);
+      dirty = false;
+      await doDelete();
+      appWindow.setTitle('TAB ' + steps.join(' | '));
+    } else if (mode === 'ctrl-w') {
+      await new Promise((r) => setTimeout(r, 1200));
+      const n = await invoke('create_note');
+      notes.unshift(n);
+      selectNote(n.id);
+      $('note-title').value = 'UITEST-CTRLW';
+      $('note-body').value = 'saved-on-close';
+      $('note-body').dispatchEvent(new Event('input', { bubbles: true })); // dirty, debounce pending
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true })
+      );
     }
   })();
 };
@@ -990,9 +1114,10 @@ function __runUitest(mode) {
 (async function init() {
   notes = await invoke('list_notes');
   try {
-    const st = await invoke('tg_status');
-    tgConnected = st.connected;
-    if (tgConnected) tgNotes = await invoke('tg_notes');
+    // cached messages render at once; the network sync catches up on its own
+    const cached = await invoke('tg_cached');
+    tgNotes = cached.notes;
+    tgLoading = cached.set_up && !tgNotes.length;
   } catch (_) {
     /* telegram init failed — stays disconnected */
   }
