@@ -1,7 +1,9 @@
 // Telegram Saved Messages sync via MTProto (grammers 0.12).
-// Session lives in telegram.session (SQLite); notes cache in telegram.json;
-// connection settings (working proxy) in telegram_settings.json.
+// Session lives in telegram.session (SQLite) while the app runs and is locked with DPAPI
+// (telegram.session.enc) in between; notes cache in telegram.json; connection settings
+// (working proxy) in telegram_settings.json.
 
+use crate::{fsutil, secret, settings};
 use grammers_client::client::{LoginToken, PasswordToken};
 use grammers_client::sender::ConnectionParams;
 use grammers_client::{Client, SenderPool, SignInError, tl};
@@ -61,6 +63,7 @@ static DIR: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn init(dir: PathBuf) {
     let _ = DIR.set(dir);
+    unlock_secrets();
     let notes = load_notes();
     let _ = TG.set(Mutex::new(TgState { notes, ..Default::default() }));
 }
@@ -73,12 +76,51 @@ fn session_path() -> PathBuf {
     dir().join("telegram.session")
 }
 
+fn session_lock_path() -> PathBuf {
+    dir().join("telegram.session.enc")
+}
+
+/// Older versions kept the API credentials as plaintext json: lock them once and drop the
+/// plaintext. The session is unlocked for this run; lock_secrets puts it away on exit.
+fn unlock_secrets() {
+    if !api_path().exists() {
+        if let Ok(data) = std::fs::read(dir().join("telegram_api.json")) {
+            if secret::write(api_path(), &data).is_ok() {
+                let _ = std::fs::remove_file(dir().join("telegram_api.json"));
+            }
+        }
+    }
+    let (plain, locked) = (session_path(), session_lock_path());
+    // a leftover plaintext session is newer than the locked copy (the previous run was killed)
+    if plain.exists() || !locked.exists() {
+        return;
+    }
+    if let Ok(data) = secret::read(&locked) {
+        let _ = fsutil::write_atomic(&plain, &data);
+    }
+}
+
+/// Put the session away on exit: locked to this Windows user, plaintext removed.
+pub fn lock_secrets() {
+    let plain = session_path();
+    // a SQLite side file means a write was cut short: leave everything in place
+    if dir().join("telegram.session-journal").exists() || dir().join("telegram.session-wal").exists() {
+        return;
+    }
+    let Ok(data) = std::fs::read(&plain) else {
+        return;
+    };
+    if secret::write(session_lock_path(), &data).is_ok() {
+        let _ = std::fs::remove_file(&plain);
+    }
+}
+
 fn notes_path() -> PathBuf {
     dir().join("telegram.json")
 }
 
 fn api_path() -> PathBuf {
-    dir().join("telegram_api.json")
+    dir().join("telegram_api.enc")
 }
 
 fn settings_path() -> PathBuf {
@@ -92,7 +134,7 @@ struct ApiCreds {
 }
 
 fn creds() -> Option<ApiCreds> {
-    let data = std::fs::read(api_path()).ok()?;
+    let data = secret::read(api_path()).ok()?;
     serde_json::from_slice(&data).ok()
 }
 
@@ -130,7 +172,7 @@ fn load_notes() -> Vec<TgNote> {
 
 fn save_notes(notes: &[TgNote]) {
     if let Ok(d) = serde_json::to_vec_pretty(notes) {
-        let _ = std::fs::write(notes_path(), d);
+        let _ = fsutil::write_atomic(&notes_path(), &d);
     }
 }
 
@@ -161,15 +203,25 @@ async fn connect_client(proxy: Option<&str>) -> Result<Client, String> {
 }
 
 /// Return a client whose transport passes plus whether the session is authorized.
-/// Direct connection first, then the common local SOCKS ports.
+/// Order: the proxy chosen in settings, the transport that worked last time (the direct
+/// connection if none is remembered), the common local SOCKS ports, the direct connection.
 async fn ensure_client() -> Result<(Client, bool), String> {
     let cached = TG.get().unwrap().lock().unwrap().client.clone();
     if let Some(c) = cached {
         let authorized = client_authorized(&c).await;
         return Ok((c, authorized));
     }
-    let mut candidates: Vec<Option<String>> = vec![load_proxy()];
+    let mut candidates: Vec<Option<String>> = Vec::new();
+    let chosen = settings::get().proxy;
+    if !chosen.is_empty() {
+        candidates.push(Some(chosen));
+    }
+    let remembered = load_proxy();
+    candidates.push(remembered.clone());
     candidates.extend(PROXY_CANDIDATES.iter().map(|p| Some(p.to_string())));
+    if remembered.is_some() {
+        candidates.push(None);
+    }
     let mut tried: Vec<String> = Vec::new();
     for cand in candidates {
         let key = cand.clone().unwrap_or_default();
@@ -287,10 +339,15 @@ pub async fn tg_status() -> TgStatus {
         return TgStatus { connected: false, api_configured: false, count: 0 };
     };
     TgStatus {
-        connected: st.client.is_some(),
+        connected: is_set_up(),
         api_configured: creds().is_some(),
         count: visible(&st.notes).len(),
     }
+}
+
+/// Credentials and a session are present: the list and the menus treat Telegram as connected.
+fn is_set_up() -> bool {
+    creds().is_some() && session_path().exists()
 }
 
 fn visible(notes: &[TgNote]) -> Vec<TgNote> {
@@ -300,7 +357,7 @@ fn visible(notes: &[TgNote]) -> Vec<TgNote> {
 #[derive(Serialize)]
 pub struct TgCache {
     pub notes: Vec<TgNote>,
-    /// credentials and session exist: an empty cache then means "not fetched yet", not "not connected"
+    /// set up, but an empty cache: it simply has not been fetched yet
     pub set_up: bool,
 }
 
@@ -312,7 +369,7 @@ pub async fn tg_cached() -> TgCache {
     };
     TgCache {
         notes: visible(&st.notes),
-        set_up: creds().is_some() && session_path().exists(),
+        set_up: is_set_up(),
     }
 }
 
@@ -326,7 +383,7 @@ pub async fn tg_setup(api_id: String, api_hash: String) -> Result<(), String> {
         return Err("Укажите API Hash".into());
     }
     let c = ApiCreds { api_id: id, api_hash: api_hash.trim().to_string() };
-    std::fs::write(api_path(), serde_json::to_vec_pretty(&c).unwrap())
+    secret::write(api_path(), &serde_json::to_vec_pretty(&c).unwrap())
         .map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -466,6 +523,7 @@ pub async fn tg_disconnect() -> Result<(), String> {
         st.password_token = None;
         st.last_fetch = None;
     }
+    let _ = std::fs::remove_file(session_lock_path());
     let _ = std::fs::remove_file(session_path());
     let _ = std::fs::remove_file(notes_path());
     Ok(())
