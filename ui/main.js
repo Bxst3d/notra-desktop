@@ -15,6 +15,11 @@ let tgNotes = [];
 let tgConnected = false;
 let tgViewId = null;
 let tgLoading = false; // first sync still on its way and nothing cached to show
+let settings = { theme: 'dark', confirm_close: true, autostart: false, proxy: '' };
+let settingsOpen = false; // the settings page is shown in the editor pane
+let appVersion = '';
+let resolveReady;
+const whenReady = new Promise((r) => { resolveReady = r; }); // resolves once init is done
 
 /* ---------- helpers ---------- */
 
@@ -137,6 +142,7 @@ function renderList() {
   $('list-empty').hidden = filtered.length > 0 || (tgLoading && !tgNotes.length);
   $('list-empty').querySelector('p').textContent =
     query && !filtered.length ? 'Ничего не найдено' : 'Нет заметок';
+  if (settingsOpen) renderSettings();
 }
 
 function updateButtons() {
@@ -147,6 +153,7 @@ function updateButtons() {
 }
 
 function showEditor(show) {
+  if (settingsOpen) return;
   $('editor').hidden = !show;
   $('editor-empty').hidden = show;
 }
@@ -241,6 +248,7 @@ function selectNote(id) {
   flushSave();
   const n = noteById(id);
   if (!n) return;
+  leaveSettings();
   currentId = id;
   tgViewId = null;
   setEditorMode('note');
@@ -291,6 +299,7 @@ function selectTg(id) {
   const n = tgNotes.find((x) => x.id === id);
   if (!n) return;
   flushSave();
+  leaveSettings();
   currentId = null;
   tgViewId = id;
   setEditorMode('tg');
@@ -427,8 +436,14 @@ function showMenu(x, y, items, opts = {}) {
       b.appendChild(svg);
     }
     const l = document.createElement('span');
-    l.textContent = it.label;
-    b.appendChild(l);
+    if (it.iconOnly) {
+      b.title = it.label;
+      b.setAttribute('aria-label', it.label);
+      b.classList.add('icon-only');
+    } else {
+      l.textContent = it.label;
+      b.appendChild(l);
+    }
     if (it.kbd) {
       const k = document.createElement('span');
       k.className = 'ctx-kbd';
@@ -528,6 +543,12 @@ function showCreatePill(x, y) {
   } else {
     items.push({ label: 'Подключить Telegram', ico: plane, action: () => openTgModal() });
   }
+  items.push({
+    label: 'Настройки',
+    ico: ['M21 4h-7', 'M10 4H3', 'M21 12h-9', 'M8 12H3', 'M21 20h-5', 'M12 20H3', 'M14 2v4', 'M8 10v4', 'M16 18v4'],
+    iconOnly: true,
+    action: () => openSettings(),
+  });
   showMenu(x, y, items, { pill: true });
 }
 
@@ -664,11 +685,110 @@ async function tgDisconnect() {
     await invoke('tg_disconnect');
     tgConnected = false;
     tgNotes = [];
+    tgLoading = false;
     tgViewId = null;
     if (!currentId) showEditor(false);
     renderList();
   } catch (_) {}
 }
+
+/* ---------- settings & theme ---------- */
+
+const THEME_KEY = 'tasks.theme'; // the effective theme, read before the first paint (index.html)
+
+function applyTheme(pref) {
+  const eff =
+    pref === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
+  document.documentElement.dataset.theme = eff;
+  try {
+    localStorage.setItem(THEME_KEY, eff);
+  } catch (_) {}
+  // the window theme is what drives Mica and the webview's own colors
+  if (appWindow.setTheme) appWindow.setTheme(pref === 'system' ? null : pref).catch(() => {});
+}
+
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (settings.theme === 'system') applyTheme('system');
+});
+
+function plural(n, one, few, many) {
+  const a = n % 10;
+  const b = n % 100;
+  return n + ' ' + (a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many);
+}
+
+function openSettings() {
+  flushSave();
+  currentId = null;
+  tgViewId = null;
+  settingsOpen = true;
+  $('editor').hidden = true;
+  $('editor-empty').hidden = true;
+  $('settings').hidden = false;
+  $('set-proxy').value = settings.proxy;
+  $('settings-error').textContent = '';
+  updateButtons();
+  renderList();
+  $('settings').scrollTop = 0;
+}
+
+function leaveSettings() {
+  settingsOpen = false;
+  $('settings').hidden = true;
+}
+
+function closeSettings() {
+  leaveSettings();
+  const first = filteredNotes()[0];
+  if (first) selectNote(first.id);
+  else if (tgNotes.length) selectTg(tgNotes[0].id);
+  else showEditor(false);
+}
+
+function renderSettings() {
+  const order = ['dark', 'light', 'system'];
+  $('seg-theme').style.setProperty('--i', String(Math.max(0, order.indexOf(settings.theme))));
+  $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
+  });
+  $('sw-confirm').setAttribute('aria-checked', String(settings.confirm_close));
+  $('sw-autostart').setAttribute('aria-checked', String(settings.autostart));
+  $('tg-state').textContent = tgConnected
+    ? 'Подключено · ' + plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений')
+    : tgNotes.length
+      ? plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений') + ' из кэша, нет связи'
+      : 'Не подключено';
+  $('tg-off').hidden = !(tgConnected || tgNotes.length);
+  $('about').textContent =
+    'Tasks ' + appVersion + ' · MIT · шрифт Golos Text — SIL OFL. Заметки и данные Telegram хранятся только на этом компьютере.';
+}
+
+async function saveSettings(patch) {
+  const next = { ...settings, ...patch };
+  settings = next;
+  if (patch.theme) applyTheme(next.theme);
+  renderSettings();
+  try {
+    settings = await invoke('set_settings', { s: next });
+    $('settings-error').textContent = '';
+  } catch (e) {
+    $('settings-error').textContent = String(e);
+    try {
+      settings = await invoke('get_settings'); // back to what is really stored
+      if (patch.theme) applyTheme(settings.theme);
+    } catch (_) {}
+  }
+  renderSettings();
+}
+
+$('seg-theme').addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-btn');
+  if (b) saveSettings({ theme: b.dataset.value });
+});
+$('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
+$('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
+$('set-proxy').addEventListener('change', (e) => saveSettings({ proxy: e.target.value }));
+$('tg-off').addEventListener('click', () => tgDisconnect());
 
 /* ---------- telegram connect modal ---------- */
 
@@ -809,11 +929,12 @@ $('quit-overlay').addEventListener('pointerdown', (e) => {
   if (e.target === $('quit-overlay')) closeQuit();
 });
 
-// Alt+F4 and system close requests go through the same confirmation
+// Alt+F4 and the close button ask first while the setting is on; either way the pending edit is saved
 appWindow.onCloseRequested((event) => {
   if (quitting) return;
   event.preventDefault();
-  openQuit();
+  if (settings.confirm_close) openQuit();
+  else quitNow();
 });
 
 $('btn-new').addEventListener('click', (e) => { e.currentTarget.blur(); newNote(); });
@@ -932,6 +1053,17 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') closeMenu();
 
+  if (settingsOpen && e.key === 'Escape') {
+    closeSettings();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+    e.preventDefault();
+    if (settingsOpen) closeSettings();
+    else openSettings();
+    return;
+  }
+
   const inField =
     document.activeElement === $('note-title') ||
     document.activeElement === $('note-body') ||
@@ -974,6 +1106,16 @@ window.__uitest = (mode) => {
 
 function __runUitest(mode) {
   (async () => {
+    await whenReady; // the list is loaded and the first note is selected
+    // a throwaway note with an edit that is still inside the autosave debounce
+    const pendingEdit = async () => {
+      const n = await invoke('create_note');
+      notes.unshift(n);
+      selectNote(n.id);
+      $('note-title').value = 'UITEST-CTRLW';
+      $('note-body').value = 'saved-on-close';
+      $('note-body').dispatchEvent(new Event('input', { bubbles: true }));
+    };
     if (!notes.length) {
       const n = await invoke('create_note');
       notes.unshift(n);
@@ -1048,6 +1190,10 @@ function __runUitest(mode) {
       tgConnected = true;
       renderList();
       $('list-scroll').scrollTop = $('list-scroll').scrollHeight; // bring the section into view
+    } else if (mode === 'settings' || mode.startsWith('theme-')) {
+      await new Promise((r) => setTimeout(r, 1200));
+      if (mode !== 'settings') await saveSettings({ theme: mode.slice(6) }); // theme-light | theme-system | theme-dark
+      openSettings();
     } else if (mode === 'tab-view') {
       await new Promise((r) => setTimeout(r, 1200));
       const n = await invoke('create_note'); // throwaway note for a screenshot; its id goes to the title
@@ -1097,16 +1243,15 @@ function __runUitest(mode) {
       await doDelete();
       appWindow.setTitle('TAB ' + steps.join(' | '));
     } else if (mode === 'ctrl-w') {
-      await new Promise((r) => setTimeout(r, 1200));
-      const n = await invoke('create_note');
-      notes.unshift(n);
-      selectNote(n.id);
-      $('note-title').value = 'UITEST-CTRLW';
-      $('note-body').value = 'saved-on-close';
-      $('note-body').dispatchEvent(new Event('input', { bubbles: true })); // dirty, debounce pending
+      await pendingEdit();
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true })
       );
+    } else if (mode === 'close-x') {
+      // the close button / Alt+F4 path with the confirmation switched off
+      await saveSettings({ confirm_close: false });
+      await pendingEdit();
+      appWindow.close();
     }
   })();
 };
@@ -1114,9 +1259,17 @@ function __runUitest(mode) {
 (async function init() {
   notes = await invoke('list_notes');
   try {
+    settings = await invoke('get_settings');
+    appVersion = await window.__TAURI__.app.getVersion();
+  } catch (_) {
+    /* settings stay at their defaults */
+  }
+  applyTheme(settings.theme);
+  try {
     // cached messages render at once; the network sync catches up on its own
     const cached = await invoke('tg_cached');
     tgNotes = cached.notes;
+    tgConnected = cached.set_up;
     tgLoading = cached.set_up && !tgNotes.length;
   } catch (_) {
     /* telegram init failed — stays disconnected */
@@ -1130,4 +1283,5 @@ function __runUitest(mode) {
     updateButtons();
     renderList();
   }
+  resolveReady();
 })();

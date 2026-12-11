@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tasks</title>
-  <link rel="stylesheet" href="styles.css?v=145">
+  <script>
+    // the theme of the previous run goes on before the first paint; settings.json is checked once the app starts
+    try { document.documentElement.dataset.theme = localStorage.getItem('tasks.theme') || 'dark'; } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="styles.css?v=146">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
@@ -95,6 +99,48 @@
         <h2>Заметка не выбрана</h2>
         <p>Выберите заметку слева или создайте новую</p>
         <button id="btn-create" class="accent-btn">Новая заметка</button>
+      </div>
+      <div id="settings" class="settings" hidden>
+        <div class="settings-inner">
+          <h1 class="settings-title">Настройки</h1>
+
+          <h2 class="set-group">Внешний вид</h2>
+          <div class="seg" id="seg-theme" style="--i: 0">
+            <button class="seg-btn" data-value="dark" aria-pressed="true">Шоколад</button>
+            <button class="seg-btn" data-value="light" aria-pressed="false">Крем</button>
+            <button class="seg-btn" data-value="system" aria-pressed="false">Система</button>
+          </div>
+
+          <h2 class="set-group">Поведение</h2>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-label">Подтверждать закрытие</span>
+              <span class="set-sub">Крестик и Alt+F4. Ctrl+W закрывает сразу</span>
+            </div>
+            <button class="switch" id="sw-confirm" role="switch" aria-checked="true" aria-label="Подтверждать закрытие"></button>
+          </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Запускать вместе с Windows</span></div>
+            <button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Запускать вместе с Windows"></button>
+          </div>
+
+          <h2 class="set-group">Telegram</h2>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-label">Прокси</span>
+              <span class="set-sub">Пусто — подберётся автоматически</span>
+            </div>
+            <input id="set-proxy" class="dlg-input" placeholder="socks5://127.0.0.1:10808" autocomplete="off" spellcheck="false" aria-label="Прокси для Telegram">
+          </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label" id="tg-state"></span></div>
+            <button class="set-link" id="tg-off" hidden>Отключить</button>
+          </div>
+
+          <h2 class="set-group">О приложении</h2>
+          <p class="set-about" id="about"></p>
+          <p class="set-error" id="settings-error" role="alert"></p>
+        </div>
       </div>
     </section>
   </main>
