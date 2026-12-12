@@ -8,7 +8,7 @@
     // the theme of the previous run goes on before the first paint; settings.json is checked once the app starts
     try { document.documentElement.dataset.theme = localStorage.getItem('tasks.theme') || 'dark'; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=147">
+  <link rel="stylesheet" href="styles.css?v=149">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
@@ -44,7 +44,8 @@
       <span class="tb-sep" aria-hidden="true"></span>
       <button class="tb-btn tb-accent" id="btn-new" title="Новая заметка (Ctrl+N)" aria-label="Новая заметка">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 5v14M5 12h14"/>
+          <path class="plus-v" d="M12 5v14"/>
+          <path class="plus-h" d="M5 12h14"/>
         </svg>
       </button>
     </div>
@@ -115,7 +116,6 @@
           <div class="set-row">
             <div class="set-text">
               <span class="set-label">Подтверждать закрытие</span>
-              <span class="set-sub">Крестик и Alt+F4. Ctrl+W закрывает сразу</span>
             </div>
             <button class="switch" id="sw-confirm" role="switch" aria-checked="true" aria-label="Подтверждать закрытие"></button>
           </div>
