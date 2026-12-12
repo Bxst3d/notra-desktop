@@ -813,39 +813,22 @@ main {
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 
 /* ---------- icon gestures ----------
-   Язык взят из референса recent.design: иконка загорается и играет один короткий
-   жест, потом замирает. В приложении нет декоративного ряда, поэтому проход по
-   иконкам играется один раз при старте, дальше жест повторяется по наведению. */
+   Язык взят из референса recent.design: иконка вспыхивает и играет один короткий
+   жест. Жест оставлен только там, где он по смыслу: закреп качается вокруг верхней
+   точки, корзина приподнимает крышку. Плюс не анимируется, а отзывается на наведение
+   подъёмом. Поиск неподвижен: любое движение в поле ввода читается как шум. */
 
 .icon { transform-box: view-box; }
-.search-wrap .icon path { transform-origin: 11px 11px; }
-.plus-v, .plus-h { stroke-dasharray: 14; }
 #btn-pin .icon { transform-origin: 12px 3.4px; }
 #btn-delete .icon { transform-origin: 12px 6px; }
-#btn-new .icon { transform-origin: 12px 12px; }
 .tg-mark { transform-origin: 12px 12px; }
 .tg-refresh .icon { transform-origin: 12px 12px; }
 
-/* подсветка: в референсе иконка вспыхивает из серого в белый — на 17 px это
-   единственный сигнал, который читается, жест идёт вторым слоем */
+/* вспышка из приглушённого в полный — главный сигнал референса, читается на 17 px */
 @keyframes ico-lit {
   0% { opacity: 0.45; }
   18% { opacity: 1; }
-  72% { opacity: 1; }
   100% { opacity: 1; }
-}
-/* поиск: ручка лупы обводит круг — сам корпус стоит, движение читается на 17 px */
-@keyframes ico-sweep {
-  0% { transform: rotate(0deg); }
-  34% { transform: rotate(-30deg); }
-  66% { transform: rotate(9deg); }
-  100% { transform: rotate(0deg); }
-}
-@keyframes ico-zoom {
-  0% { transform: translateX(0) scale(1); }
-  34% { transform: translateX(2.5px) scale(1.06); }
-  66% { transform: translateX(-1.5px) scale(1.02); }
-  100% { transform: translateX(0) scale(1); }
 }
 /* закреп: качание вокруг верхней точки */
 @keyframes ico-swing {
@@ -862,24 +845,6 @@ main {
   62% { transform: translateY(0.4px) rotate(2deg); }
   100% { transform: translateY(0) rotate(0deg); }
 }
-/* новая заметка: плюс прорисовывается — сначала вертикаль, потом горизонталь */
-@keyframes ico-draw-v {
-  0% { stroke-dashoffset: 14; }
-  46% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: 0; }
-}
-@keyframes ico-draw-h {
-  0% { stroke-dashoffset: 14; }
-  38% { stroke-dashoffset: 14; }
-  82% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: 0; }
-}
-@keyframes ico-pop {
-  0% { transform: scale(0.86); }
-  46% { transform: scale(1.1); }
-  74% { transform: scale(0.98); }
-  100% { transform: scale(1); }
-}
 /* обновление: дуга обегает круг */
 @keyframes ico-spin {
   0% { transform: rotate(0deg); }
@@ -895,30 +860,19 @@ main {
 
 @media (prefers-reduced-motion: no-preference) {
   /* один проход при старте, тайминги сняты с референса */
-  body.boot .search-wrap .icon { animation: ico-lit 0.62s ease-out 0.55s 1 both, ico-zoom 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 0.55s 1 both; }
-  body.boot .search-wrap .icon path { animation: ico-sweep 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 0.55s 1 both; }
   body.boot #btn-pin .icon { animation: ico-lit 0.62s ease-out 1.15s 1 both, ico-swing 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1.15s 1 both; }
   body.boot #btn-delete .icon { animation: ico-lit 0.62s ease-out 1.8s 1 both, ico-lift 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1.8s 1 both; }
-  body.boot #btn-new .icon { animation: ico-lit 0.62s ease-out 2.45s 1 both, ico-pop 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 2.45s 1 both; }
-  body.boot .plus-v { animation: ico-draw-v 0.62s ease-out 2.45s 1 both; }
-  body.boot .plus-h { animation: ico-draw-h 0.62s ease-out 2.45s 1 both; }
 
   /* дальше жест повторяется по наведению */
-  body:not(.boot) .search-wrap:hover .icon,
-  body:not(.boot) .search-wrap:focus-within .icon {
-    animation: ico-lit 0.62s ease-out 1, ico-zoom 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1;
-  }
-  body:not(.boot) .search-wrap:hover .icon path,
-  body:not(.boot) .search-wrap:focus-within .icon path {
-    animation: ico-sweep 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1;
-  }
   body:not(.boot) #btn-pin:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-swing 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
   body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-lift 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
-  body:not(.boot) #btn-new:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-pop 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
-  body:not(.boot) #btn-new:hover .plus-v { animation: ico-draw-v 0.62s ease-out 1; }
-  body:not(.boot) #btn-new:hover .plus-h { animation: ico-draw-h 0.62s ease-out 1; }
   .tg-refresh:hover .icon { animation: ico-lit 0.7s ease-out 1, ico-spin 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) 1; }
   .note-item.tg:hover .tg-mark { animation: ico-lit 0.62s ease-out 1, ico-takeoff 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
+
+  /* плюс: не анимация, а отзыв на наведение — поднимается и опускается обратно */
+  #btn-new .icon { transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.3, 1); }
+  #btn-new:hover .icon { transform: translateY(-1.5px); }
+  #btn-new:active .icon { transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
