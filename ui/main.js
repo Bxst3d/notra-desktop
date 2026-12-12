@@ -782,10 +782,47 @@ async function saveSettings(patch) {
   renderSettings();
 }
 
-$('seg-theme').addEventListener('click', (e) => {
-  const b = e.target.closest('.seg-btn');
-  if (b) saveSettings({ theme: b.dataset.value });
+/* сегмент темы: пилюлю можно тащить мышью, как в iOS — она едет за курсором
+   и прилипает к ближайшему делению при отпускании */
+const segEl = $('seg-theme');
+const segItems = () => [...segEl.querySelectorAll('.seg-btn')];
+let segDrag = null;
+
+segEl.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const r = segEl.getBoundingClientRect();
+  const pad = 3;
+  segDrag = { startX: e.clientX, r, pad, w: (r.width - pad * 2) / segItems().length };
+  segEl.classList.add('dragging');
+  segEl.setPointerCapture(e.pointerId);
 });
+
+segEl.addEventListener('pointermove', (e) => {
+  if (!segDrag) return;
+  const { r, pad, w } = segDrag;
+  const max = w * (segItems().length - 1);
+  const x = e.clientX - r.left - pad - w / 2;
+  segEl.style.setProperty('--drag', Math.max(-w / 2, Math.min(max + w / 2, x)) + 'px');
+});
+
+function segRelease(e) {
+  if (!segDrag) return;
+  const { r, pad, w } = segDrag;
+  segDrag = null;
+  segEl.classList.remove('dragging');
+  try {
+    segEl.releasePointerCapture(e.pointerId);
+  } catch (_) {}
+  const idx = Math.max(0, Math.min(segItems().length - 1, Math.floor((e.clientX - r.left - pad) / w)));
+  segEl.style.setProperty('--drag', '0px');
+  segEl.style.setProperty('--i', String(idx));
+  const value = segItems()[idx].dataset.value;
+  if (value !== settings.theme) saveSettings({ theme: value });
+  else renderSettings();
+}
+
+segEl.addEventListener('pointerup', segRelease);
+segEl.addEventListener('pointercancel', segRelease);
 $('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
 $('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
 $('set-proxy').addEventListener('change', (e) => saveSettings({ proxy: e.target.value }));
