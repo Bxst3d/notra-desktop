@@ -1265,6 +1265,9 @@ function __runUitest(mode) {
     /* settings stay at their defaults */
   }
   applyTheme(settings.theme);
+  // один проход жестов по иконкам при старте; дальше они отзываются на наведение
+  document.body.classList.add('boot');
+  setTimeout(() => document.body.classList.remove('boot'), 3400);
   try {
     // cached messages render at once; the network sync catches up on its own
     const cached = await invoke('tg_cached');
