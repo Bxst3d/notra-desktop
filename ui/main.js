@@ -704,7 +704,9 @@ function applyTheme(pref) {
     localStorage.setItem(THEME_KEY, eff);
   } catch (_) {}
   // the window theme is what drives Mica and the webview's own colors
-  if (appWindow.setTheme) appWindow.setTheme(pref === 'system' ? null : pref).catch(() => {});
+  // «Стекло» строится на тёмной основе, окну отдаём dark
+  const winTheme = pref === 'system' ? null : pref === 'glass' ? 'dark' : pref;
+  if (appWindow.setTheme) appWindow.setTheme(winTheme).catch(() => {});
 }
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -746,7 +748,7 @@ function closeSettings() {
 }
 
 function renderSettings() {
-  const order = ['dark', 'light', 'system'];
+  const order = ['dark', 'light', 'system', 'glass'];
   $('seg-theme').style.setProperty('--i', String(Math.max(0, order.indexOf(settings.theme))));
   $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));

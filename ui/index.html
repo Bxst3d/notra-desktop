@@ -8,9 +8,16 @@
     // the theme of the previous run goes on before the first paint; settings.json is checked once the app starts
     try { document.documentElement.dataset.theme = localStorage.getItem('tasks.theme') || 'dark'; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=150">
+  <link rel="stylesheet" href="styles.css?v=151">
 </head>
 <body>
+  <!-- преломление фона для темы «Стекло»: Chromium умеет backdrop-filter с SVG-фильтром -->
+  <svg class="lg-defs" width="0" height="0" aria-hidden="true">
+    <filter id="glass-bend" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006 0.010" numOctaves="2" seed="11" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
   <header id="titlebar" data-tauri-drag-region>
     <div class="traffic">
       <button class="tl tl-close" id="btn-close" aria-label="Закрыть окно"></button>
@@ -109,6 +116,7 @@
             <button class="seg-btn" data-value="dark" aria-pressed="true">Шоколад</button>
             <button class="seg-btn" data-value="light" aria-pressed="false">Крем</button>
             <button class="seg-btn" data-value="system" aria-pressed="false">Система</button>
+            <button class="seg-btn" data-value="glass" aria-pressed="false">Стекло</button>
           </div>
 
           <h2 class="set-group">Поведение</h2>
@@ -136,7 +144,6 @@
             <button class="set-link" id="tg-off" hidden>Отключить</button>
           </div>
 
-          <h2 class="set-group">О приложении</h2>
           <p class="set-about" id="about"></p>
           <p class="set-error" id="settings-error" role="alert"></p>
         </div>
