@@ -71,6 +71,8 @@ Every user connects with their own `api_id`. The app ships without any keys.
 
 Notes, settings and the message cache live in `%APPDATA%\app.notra.desktop` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
 
+One caveat, because it is easy to misread the table below: the Telegram library needs a real file to keep the session in, so while the app is running the session sits in `telegram.session` unencrypted. On a normal exit it is encrypted into `telegram.session.enc` and the plaintext is deleted. If the process is killed or the machine loses power, the plaintext stays until the next successful exit.
+
 The app talks only to Telegram servers during a sync, directly or through the proxy you set. There is no analytics and no cloud sync.
 
 | File | Contents |
@@ -79,7 +81,8 @@ The app talks only to Telegram servers during a sync, directly or through the pr
 | `settings.json` | Settings |
 | `telegram.json` | Cache of Saved Messages |
 | `telegram_settings.json` | The proxy that worked last time |
-| `telegram.session.enc`, `telegram_api.enc` | Telegram session and keys, encrypted with DPAPI |
+| `telegram.session` | Live session while the app runs, removed on a clean exit |
+| `telegram.session.enc`, `telegram_api.enc` | Session and keys at rest, encrypted with DPAPI |
 
 If `notes.json` is damaged, the app falls back to `notes.json.bak` and keeps the damaged file next to it as `notes.corrupt.json`.
 

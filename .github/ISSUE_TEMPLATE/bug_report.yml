@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in notra does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: check that you run the latest release and that the note is saved (`Ctrl+S` is not needed, saving is automatic).
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown at the bottom of the settings page
+      placeholder: 1.6.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver`, for example "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, a damaged `notes.json` sample, whether Telegram is connected
