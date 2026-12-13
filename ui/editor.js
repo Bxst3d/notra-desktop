@@ -69,6 +69,14 @@ const Editor = (() => {
   const bubble = () => document.getElementById('fmt-bar');
   let savedRange = null;
 
+  function hideBar() {
+    const bar = bubble();
+    bar.classList.remove('on');
+    bar.classList.remove('link');
+    const field = bar.querySelector('#fmt-link');
+    if (field) field.value = '';
+  }
+
   function selectionInBody(el) {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return null;
@@ -80,12 +88,12 @@ const Editor = (() => {
     const range = selectionInBody(el);
     const bar = bubble();
     if (!range || range.collapsed) {
-      bar.classList.remove('on');
+      hideBar();
       return;
     }
     const rect = range.getBoundingClientRect();
     if (!rect.width) {
-      bar.classList.remove('on');
+      hideBar();
       return;
     }
     savedRange = range.cloneRange();
@@ -141,8 +149,9 @@ const Editor = (() => {
     block.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  function applyLink(url) {
+  function applyLink(url, el) {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    el.focus();                       // без фокуса команда уйдёт в поле ввода, а не в текст
     restoreSelection();
     document.execCommand('createLink', false, url);
   }
@@ -180,16 +189,25 @@ const Editor = (() => {
       task.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
+    const active = () => document.activeElement;
+    const keepForField = () => bar.contains(active());
     document.addEventListener('selectionchange', () => {
-      if (document.activeElement === el) showBar(el);
-      else bubble().classList.remove('on');
+      if (active() === el) showBar(el);
+      else if (!keepForField()) hideBar();
     });
-    el.addEventListener('blur', () => setTimeout(() => bubble().classList.remove('on'), 120));
+    // фокус уходит в поле ссылки — панель обязана остаться на месте
+    el.addEventListener('blur', () => setTimeout(() => {
+      if (!keepForField()) hideBar();
+    }, 150));
+
+    document.addEventListener('mousedown', (e) => {
+      if (!bar.contains(e.target) && !el.contains(e.target)) hideBar();
+    });
 
     const bar = bubble();
     bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('bold'); showBar(el); });
     bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('italic'); showBar(el); });
-    bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); bar.classList.remove('on'); });
+    bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); hideBar(); });
 
     const linkBtn = bar.querySelector('[data-cmd="link"]');
     const field = bar.querySelector('#fmt-link');
@@ -198,13 +216,13 @@ const Editor = (() => {
       if (e.key === 'Enter') {
         e.preventDefault();
         const url = field.value.trim();
-        bar.classList.remove('link');
-        field.value = '';
-        if (url) applyLink(url);
+        if (url) applyLink(url, el);
+        const sel = window.getSelection();
+        if (sel.rangeCount) sel.collapseToEnd();   // снять выделение: панель больше не нужна
+        hideBar();
         el.focus();
       } else if (e.key === 'Escape') {
-        bar.classList.remove('link');
-        field.value = '';
+        hideBar();
         el.focus();
       }
     });

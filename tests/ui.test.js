@@ -287,6 +287,63 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // выделение -> ссылка -> Enter: панель не должна исчезать, пока набираешь адрес
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="link"]');
+    await p.waitForTimeout(200);
+    const whileTyping = await p.evaluate(() => document.getElementById('fmt-bar').classList.contains('on'));
+    await p.fill('#fmt-link', 'example.com');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(250);
+    const after = await p.evaluate(() => {
+      const a = document.querySelector('#note-body a');
+      const bar = document.getElementById('fmt-bar');
+      return { href: a && a.getAttribute('href'), on: bar.classList.contains('on'), link: bar.classList.contains('link') };
+    });
+    await p.waitForTimeout(600);            // автосохранение через 400 мс
+    const stored = await p.evaluate(() => (window.__state.notes.find((n) => n.id === '1') || {}).body || '');
+    check(
+      'ссылка вставляется, панель не пропадает при вводе',
+      whileTyping && after.href === 'https://example.com' && !after.on && !after.link && stored.includes('href="https://example.com"'),
+      { whileTyping, after, stored: stored.slice(0, 90) }
+    );
+
+    // после ссылки панель возвращается в обычный вид и задача снова работает
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.lastChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    const buttons = await p.evaluate(() =>
+      [...document.querySelectorAll('#fmt-bar .fmt-btn')].filter((b) => b.offsetParent !== null).length
+    );
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(200);
+    const task = await p.evaluate(() => !!document.querySelector('#note-body .task'));
+    check('после ссылки панель в обычном режиме и задача ставится', buttons === 4 && task, { buttons, task });
+
+    // и контекстное меню по списку всё ещё открывается
+    await p.click('#pane-list', { button: 'right', position: { x: 120, y: 380 } });
+    await p.waitForTimeout(250);
+    const menu = await p.evaluate(() => !!document.querySelector('.ctx-menu'));
+    check('контекстное меню открывается после работы с текстом', menu, { menu });
+  });
+
+  await withPage(browser, async (p) => {
     const stray = await p.evaluate(() => ({
       emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText),
       emptyTitles: [...document.querySelectorAll('.n-title')].filter((e) => !e.textContent.trim()).length,
