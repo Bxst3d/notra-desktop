@@ -53,7 +53,7 @@ The UI is in Russian.
 
 Download `notra_<version>_x64-setup.exe` from [Releases](../../releases). The setup needs no administrator rights: it adds a Start Menu shortcut and an entry in "Installed apps", and installs the WebView2 Runtime for you if it is missing.
 
-The setup is not code-signed, so SmartScreen may show a warning. Click "More info" and then "Run anyway".
+The setup is not code-signed, so SmartScreen may show a warning. Click "More info" and then "Run anyway". The [release notes](../../releases/latest) list SHA-256 checksums so you can confirm the file was not altered. Why the build is unsigned and what it would take to sign it is in [docs/signing.md](docs/signing.md).
 
 Portable: unpack `notra-<version>-portable.zip` anywhere and run `notra.exe`. It keeps its data in `%APPDATA%` as well.
 
