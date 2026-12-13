@@ -4,7 +4,7 @@
   <img src="docs/screenshots/main.png" width="760" alt="Main window of notra">
 </p>
 
-**notra** is a notes app for Windows in the spirit of Apple Notes. The backend is Rust (Tauri 2), the UI runs on the system WebView2. The binary is about 15 MB and starts instantly. Messages from Telegram (Saved Messages) appear as a separate section of the list.
+**notra** is a notes app for Windows that keeps your own writing and your Telegram Saved Messages in one list. A thought sent to yourself in the messenger ends up next to the ones typed here, so you never have to remember where you put it. The backend is Rust (Tauri 2), the UI runs on the system WebView2, the binary is about 15 MB and starts instantly. Everything stays on disk: no accounts, no cloud, no analytics.
 
 [По-русски](README.md)
 
