@@ -704,9 +704,7 @@ function applyTheme(pref) {
     localStorage.setItem(THEME_KEY, eff);
   } catch (_) {}
   // the window theme is what drives Mica and the webview's own colors
-  // «Стекло» строится на тёмной основе, окну отдаём dark
-  const winTheme = pref === 'system' ? null : pref === 'glass' ? 'dark' : pref;
-  if (appWindow.setTheme) appWindow.setTheme(winTheme).catch(() => {});
+  if (appWindow.setTheme) appWindow.setTheme(pref === 'system' ? null : pref).catch(() => {});
 }
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -748,7 +746,7 @@ function closeSettings() {
 }
 
 function renderSettings() {
-  const order = ['dark', 'light', 'system', 'glass'];
+  const order = ['dark', 'light', 'system'];
   $('seg-theme').style.setProperty('--i', String(Math.max(0, order.indexOf(settings.theme))));
   $('seg-theme').style.setProperty('--drag', '0px');
   $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
@@ -802,8 +800,9 @@ segEl.addEventListener('pointermove', (e) => {
   if (!segDrag) return;
   const { r, pad, w } = segDrag;
   const max = w * (segItems().length - 1);
-  const x = e.clientX - r.left - pad - w / 2;
-  segEl.style.setProperty('--drag', Math.max(-w / 2, Math.min(max + w / 2, x)) + 'px');
+  const x = Math.max(0, Math.min(max, e.clientX - r.left - pad - w / 2));
+  const base = Number(getComputedStyle(segEl).getPropertyValue('--i')) || 0;
+  segEl.style.setProperty('--drag', x - base * w + 'px');
 });
 
 function segRelease(e) {

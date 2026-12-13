@@ -14,7 +14,7 @@ use windows_sys::Win32::System::Registry::{
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
-    /// "dark" (chocolate), "light" (cream), "system" or "glass"
+    /// "dark" (chocolate), "light" (cream) or "system"
     pub theme: String,
     /// ask before the window is closed with the close button or Alt+F4; Ctrl+W always closes at once
     pub confirm_close: bool,
@@ -60,7 +60,7 @@ pub fn get_settings() -> Settings {
 
 #[tauri::command]
 pub fn set_settings(mut s: Settings) -> Result<Settings, String> {
-    if !matches!(s.theme.as_str(), "dark" | "light" | "system" | "glass") {
+    if !matches!(s.theme.as_str(), "dark" | "light" | "system") {
         return Err("Неизвестная тема".into());
     }
     s.proxy = s.proxy.trim().to_string();
