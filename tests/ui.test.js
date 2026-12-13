@@ -211,6 +211,37 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    await p.click('#pane-list', { position: { x: 100, y: 400 } });
+    await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(150);
+    const second = await p.inputValue('#note-title');
+    await p.keyboard.press('ArrowUp');
+    await p.waitForTimeout(150);
+    const first = await p.inputValue('#note-title');
+    check('стрелки ходят по списку', second === 'Ideas' && first === 'Groceries', { second, first });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.fill('#search', 'Ideas');
+    await p.waitForTimeout(120);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    const value = await p.inputValue('#search');
+    const count = await p.locator('.note-item').count();
+    check('Escape очищает поиск и возвращает список', value === '' && count === 2, { value, count });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#note-body');
+    await p.keyboard.press('End');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(120);
+    const body = await p.inputValue('#note-body');
+    // отступ — это символ табуляции, а не пробелы: так он одинаково работает в начале и в середине строки
+    check('Tab делает отступ в тексте', body.includes('\t'), { body: JSON.stringify(body) });
+  });
+
+  await withPage(browser, async (p) => {
     const stray = await p.evaluate(() => ({
       emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText),
       emptyTitles: [...document.querySelectorAll('.n-title')].filter((e) => !e.textContent.trim()).length,

@@ -100,7 +100,7 @@ cargo tauri build --bundles nsis   # installer, needs tauri-cli
 The interface is tested separately in plain Chromium: a stateful stub stands in for Tauri, so the suite runs without building the app.
 
 ```bash
-node tests/ui.test.js              # 13 checks: list, search, menu, themes, languages, dialogs
+node tests/ui.test.js              # 14 checks: list, search, menu, themes, keys, dialogs
 ```
 
 Requires `playwright` (`npm i -g playwright && npx playwright install chromium`).

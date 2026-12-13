@@ -99,7 +99,7 @@ cargo tauri build --bundles nsis   # установщик, нужен tauri-cli
 Интерфейс проверяется отдельно, в обычном Chromium: вместо Tauri подставляется заглушка с состоянием, поэтому тесты идут без сборки приложения.
 
 ```bash
-node tests/ui.test.js              # 13 проверок: список, поиск, меню, темы, языки, диалоги
+node tests/ui.test.js              # 14 проверок: список, поиск, меню, темы, клавиши, диалоги
 ```
 
 Нужен `playwright` (`npm i -g playwright && npx playwright install chromium`).
