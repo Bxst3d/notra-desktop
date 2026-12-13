@@ -9,6 +9,7 @@
 /dist/
 
 # Misc
+node_modules/
 *.log
 /tools/tgtest/target/
 

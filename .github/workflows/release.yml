@@ -37,6 +37,6 @@ jobs:
       - name: Portable
         run: Compress-Archive -Path src-tauri/target/release/notra.exe -DestinationPath "notra-${{ steps.build.outputs.appVersion }}-portable.zip"
       - name: Attach the portable build
-        run: gh release upload "${{ github.ref_name }}" "notra-${{ steps.build.outputs.appVersion }}-portable.zip"
+        run: gh release upload "${{ github.ref_name }}" "notra-${{ steps.build.outputs.appVersion }}-portable.zip" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

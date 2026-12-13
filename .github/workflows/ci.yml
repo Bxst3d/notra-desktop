@@ -41,7 +41,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
+      # локальная установка: на раннере глобальный npm-префикс не тот, и require('playwright') не находит пакет
       - name: Playwright
-        run: npm i -g playwright && npx playwright install chromium
+        run: npm i playwright && npx playwright install chromium
       - name: Interface tests
         run: node tests/ui.test.js
