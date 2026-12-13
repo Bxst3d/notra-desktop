@@ -69,7 +69,7 @@ Every user connects with their own `api_id`. The app ships without any keys.
 
 ## Privacy
 
-Notes, settings and the message cache live in `%APPDATA%\com.Bxst3d.notra` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
+Notes, settings and the message cache live in `%APPDATA%\app.notra.desktop` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
 
 The app talks only to Telegram servers during a sync, directly or through the proxy you set. There is no analytics and no cloud sync.
 
