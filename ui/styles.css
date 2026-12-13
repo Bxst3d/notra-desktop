@@ -846,7 +846,8 @@ main {
 
 .icon { transform-box: view-box; }
 #btn-pin .icon { transform-origin: 12px 3.4px; }
-#btn-delete .icon { transform-origin: 12px 6px; }
+#btn-delete .lid { transform-box: view-box; transform-origin: 12px 7px; }
+#btn-delete .can { transform-box: view-box; transform-origin: 12px 18px; }
 .search-wrap .icon { transform-origin: 11px 11px; }
 .tg-mark { transform-origin: 12px 12px; }
 .tg-refresh .icon { transform-origin: 12px 12px; }
@@ -858,20 +859,27 @@ main {
   14% { opacity: 1; }
   100% { opacity: 1; }
 }
-/* Закреп: один решительный крен вокруг верхней точки и короткий возврат.
-   Два такта вместо четырёх: на 0.5 s лишние качели читаются как дрожь, а не как жест. */
-@keyframes ico-swing {
-  0% { transform: rotate(0deg); }
-  36% { transform: rotate(-15deg); }
-  74% { transform: rotate(4deg); }
-  100% { transform: rotate(0deg); }
+/* Закреп: втыкается — крен вокруг верхней точки плюс просадка на 1.2 px,
+   то есть булавка входит в доску, а не просто качается. Подскок масштаба даёт массу. */
+@keyframes ico-pin {
+  0% { transform: rotate(0deg) translateY(0) scale(1); }
+  30% { transform: rotate(-19deg) translateY(1.8px) scale(1.08); }
+  66% { transform: rotate(6deg) translateY(0) scale(1); }
+  100% { transform: rotate(0deg) translateY(0) scale(1); }
 }
-/* Удаление: крышка вскидывается, корпус кренится и падает обратно с пристуком */
-@keyframes ico-lift {
+/* Удаление: крышка открывается отдельно от корпуса — жест читается как «снять крышку»,
+   а не как «качнуть всю иконку». Корпус при этом кренится следом. */
+@keyframes ico-lid {
   0% { transform: translateY(0) rotate(0deg); }
-  36% { transform: translateY(-2.4px) rotate(-8deg); }
-  72% { transform: translateY(0.5px) rotate(2.5deg); }
+  30% { transform: translateY(-4.4px) rotate(-19deg); }
+  62% { transform: translateY(0.5px) rotate(4deg); }
   100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes ico-can {
+  0% { transform: rotate(0deg) scale(1); }
+  34% { transform: rotate(6deg) scale(1.06); }
+  68% { transform: rotate(-1.5deg) scale(1); }
+  100% { transform: rotate(0deg) scale(1); }
 }
 /* Обновление: дуга обегает круг */
 @keyframes ico-spin {
@@ -888,23 +896,27 @@ main {
 /* Поиск: лупа дёргается вокруг линзы и замирает. Один широкий такт и один узкий —
    ровно столько, сколько успевает прочитаться за те же 0.5 s, что крутятся плюс и шестерёнка. */
 @keyframes ico-shudder {
-  0% { transform: translateY(-50%) rotate(0deg); }
-  30% { transform: translateY(-50%) rotate(-13deg); }
-  66% { transform: translateY(-50%) rotate(7deg); }
-  88% { transform: translateY(-50%) rotate(-2deg); }
-  100% { transform: translateY(-50%) rotate(0deg); }
+  0% { transform: translateY(-50%) rotate(0deg) scale(1); }
+  28% { transform: translateY(-50%) rotate(-17deg) scale(1.07); }
+  64% { transform: translateY(-50%) rotate(8deg) scale(1); }
+  88% { transform: translateY(-50%) rotate(-2deg) scale(1); }
+  100% { transform: translateY(-50%) rotate(0deg) scale(1); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Один проход при старте, тайминги сняты с референса. Кривая и длительность те же,
      что у плюса и шестерёнки: 0.5 s, cubic-bezier(0.2, 0.7, 0.3, 1) — быстрый разгон
      и мягкое торможение. Разные кривые на соседних кнопках и давали ощущение рыхлости. */
-  body.boot #btn-pin .icon { animation: ico-lit 0.5s ease-out 1.15s 1 both, ico-swing 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.15s 1 both; }
-  body.boot #btn-delete .icon { animation: ico-lit 0.5s ease-out 1.8s 1 both, ico-lift 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.8s 1 both; }
+  body.boot #btn-pin .icon { animation: ico-lit 0.5s ease-out 1.15s 1 both, ico-pin 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.15s 1 both; }
+  body.boot #btn-delete .icon { animation: ico-lit 0.5s ease-out 1.8s 1 both; }
+  body.boot #btn-delete .lid { animation: ico-lid 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.8s 1 both; }
+  body.boot #btn-delete .can { animation: ico-can 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.8s 1 both; }
 
   /* дальше жест повторяется по наведению */
-  body:not(.boot) #btn-pin:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-swing 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
-  body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-lift 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  body:not(.boot) #btn-pin:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-pin 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.5s ease-out 1; }
+  body:not(.boot) #btn-delete:hover .lid { animation: ico-lid 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  body:not(.boot) #btn-delete:hover .can { animation: ico-can 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
   .tg-refresh:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-spin 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
   .note-item.tg:hover .tg-mark { animation: ico-lit 0.5s ease-out 1, ico-takeoff 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
 
@@ -919,7 +931,7 @@ main {
   #btn-new:hover .icon { transform: rotate(180deg); }
   /* шестерёнка плавно проворачивается под курсором */
   #btn-settings .icon { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
-  #btn-settings:hover .icon { transform: rotate(120deg); }
+  #btn-settings:hover .icon { transform: rotate(150deg); }
   #btn-new:active { transform: translateY(0) scale(0.92); }
 }
 
