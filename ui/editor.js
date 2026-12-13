@@ -8,6 +8,15 @@ const Editor = (() => {
   // эти выбрасываются вместе с содержимым, а не разворачиваются в текст
   const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE']);
 
+  const CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 8.5 7.1 10.9 11.9 5.7"/></svg>';
+
+  // галочка дорисовывается после чистки: svg не входит в белый список и не может прийти извне
+  function ensureChecks(root) {
+    for (const box of root.querySelectorAll('.box')) {
+      if (!box.querySelector('svg')) box.innerHTML = CHECK_SVG;
+    }
+  }
+
   const escapeHtml = (s) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -61,7 +70,10 @@ const Editor = (() => {
         .map((line) => (line.trim() ? '<div>' + escapeHtml(line) + '</div>' : '<div><br></div>'))
         .join('');
     }
-    return sanitize(stored);
+    const box = document.createElement('div');
+    box.innerHTML = sanitize(stored);
+    ensureChecks(box);
+    return box.innerHTML;
   }
 
   function plain(html) {
@@ -189,6 +201,7 @@ const Editor = (() => {
       const box = document.createElement('span');
       box.className = 'box';
       box.setAttribute('contenteditable', 'false');
+      box.innerHTML = CHECK_SVG;
       block.classList.add('task');
       block.appendChild(box);
       block.appendChild(txt);

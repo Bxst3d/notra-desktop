@@ -281,9 +281,26 @@ async function withPage(browser, fn) {
       const task = document.querySelector('#note-body .task');
       const txt = task.querySelector('.txt');
       const after = getComputedStyle(txt, '::after');
-      return { done: task.classList.contains('done'), width: after.width, opacity: getComputedStyle(txt).opacity };
+      const path = task.querySelector('.box svg path');
+      return {
+        done: task.classList.contains('done'),
+        width: after.width,
+        opacity: getComputedStyle(txt).opacity,
+        hasCheck: !!path,
+        dash: path ? getComputedStyle(path).strokeDashoffset : null,
+        shadow: getComputedStyle(task.querySelector('.box')).boxShadow,
+      };
     });
-    check('задача создаётся и зачёркивается с анимацией', made && done.done && parseFloat(done.width) > 20, { made, done });
+    check(
+      'задача создаётся, галочка дорисовывается, текст зачёркивается',
+      made &&
+        done.done &&
+        parseFloat(done.width) > 20 &&
+        done.hasCheck &&
+        done.dash === '0px' &&
+        done.shadow === 'none',   // тень обрезалась краем редактора и выглядела как кривой круг
+      { made, done }
+    );
   });
 
   await withPage(browser, async (p) => {
