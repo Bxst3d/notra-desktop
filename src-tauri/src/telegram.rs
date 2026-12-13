@@ -528,3 +528,47 @@ pub async fn tg_disconnect() -> Result<(), String> {
     let _ = std::fs::remove_file(notes_path());
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn note(id: i64, date: i64, text: &str) -> TgNote {
+        TgNote { id, date, text: text.into(), media: false, hidden: false }
+    }
+
+    #[test]
+    fn merge_keeps_the_new_text_and_the_local_hidden_flag() {
+        let mut old = note(1, 100, "old");
+        old.hidden = true;
+        let merged = merge(vec![old], vec![note(1, 100, "new")]);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].text, "new");
+        assert!(merged[0].hidden);
+    }
+
+    #[test]
+    fn merge_sorts_newest_first_and_drops_older_than_the_cap() {
+        let old = vec![note(1, 10, "a")];
+        let new = vec![note(2, 30, "b"), note(3, 20, "c")];
+        let merged = merge(old, new);
+        assert_eq!(merged.iter().map(|n| n.id).collect::<Vec<_>>(), vec![2, 3, 1]);
+
+        let many: Vec<TgNote> = (0..KEEP_NOTES as i64 + 5).map(|i| note(i, i, "x")).collect();
+        assert_eq!(merge(Vec::new(), many).len(), KEEP_NOTES);
+    }
+
+    #[test]
+    fn visible_hides_locally_removed_messages() {
+        let mut hidden = note(1, 10, "a");
+        hidden.hidden = true;
+        let list = vec![hidden, note(2, 20, "b")];
+        assert_eq!(visible(&list).iter().map(|n| n.id).collect::<Vec<_>>(), vec![2]);
+    }
+
+    #[test]
+    fn inline_links_fall_back_to_raw_text_without_entities() {
+        assert_eq!(text_with_inline_links("привет", None), "привет");
+        assert_eq!(text_with_inline_links("", None), "");
+    }
+}

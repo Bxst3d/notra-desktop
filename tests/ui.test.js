@@ -1,0 +1,230 @@
+// Интерфейсные тесты: настоящий ui/ в Chromium, вместо Tauri — заглушка с состоянием.
+// Запуск: node tests/ui.test.js   (нужен playwright, глобально или в %APPDATA%\npm)
+// Код возврата 1, если хоть одна проверка провалилась.
+
+const path = require('path');
+
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch (_) {
+  ({ chromium } = require(path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'playwright')));
+}
+
+const UI = 'file:///' + path.resolve(__dirname, '..', 'ui', 'index.html').replace(/\\/g, '/');
+
+// Состояние живёт в странице: заглушка повторяет контракт команд из src-tauri.
+function stub() {
+  const S = (window.__state = {
+    notes: [
+      { id: '1', title: 'Покупки', body: 'молоко, хлеб', created: 1765500000000, updated: 1765500000000, pinned: false },
+      { id: '2', title: 'Идеи', body: 'переписать поиск', created: 1765490000000, updated: 1765490000000, pinned: false },
+    ],
+    settings: { theme: 'dark', confirm_close: true, autostart: false, proxy: '' },
+    calls: [],
+    seq: 2,
+  });
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+
+  window.__TAURI__ = {
+    core: {
+      invoke: async (cmd, args) => {
+        S.calls.push({ cmd, args });
+        switch (cmd) {
+          case 'list_notes':
+            return copy(S.notes);
+          case 'get_settings':
+            return copy(S.settings);
+          case 'set_settings':
+            S.settings = copy(args.s);
+            return copy(S.settings);
+          case 'create_note': {
+            S.seq += 1;
+            const n = { id: String(S.seq), title: '', body: '', created: Date.now(), updated: Date.now(), pinned: false };
+            S.notes.unshift(n);
+            return copy(n);
+          }
+          case 'save_note': {
+            const n = S.notes.find((x) => x.id === args.id);
+            if (n) Object.assign(n, { title: args.title, body: args.body, updated: Date.now() });
+            return n ? copy(n) : null;
+          }
+          case 'delete_note':
+            S.notes = S.notes.filter((x) => x.id !== args.id);
+            return null;
+          case 'toggle_pin': {
+            const n = S.notes.find((x) => x.id === args.id);
+            if (n) n.pinned = !n.pinned;
+            return n ? copy(n) : null;
+          }
+          case 'tg_cached':
+            return { notes: [], set_up: false };
+          case 'tg_status':
+            return { connected: false };
+          case 'plugin:clipboard-manager|read_text':
+            return '';
+          default:
+            return null;
+        }
+      },
+    },
+    window: {
+      getCurrentWindow: () => ({
+        setTheme: (t) => {
+          S.calls.push({ cmd: 'setTheme', args: t });
+          return Promise.resolve();
+        },
+        setTitle() {},
+        close() {},
+        minimize() {},
+        toggleMaximize() {},
+        onCloseRequested: async () => () => {},
+      }),
+    },
+    app: { getVersion: async () => '1.5.0' },
+  };
+}
+
+const results = [];
+function check(name, pass, detail) {
+  results.push({ name, pass: !!pass, detail });
+}
+
+async function withPage(browser, fn) {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.addInitScript(stub);
+  await page.goto(UI);
+  await page.waitForSelector('.note-item');
+  try {
+    await fn(page, errors);
+  } finally {
+    await page.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch();
+
+  await withPage(browser, async (p, errors) => {
+    const count = await p.locator('.note-item').count();
+    const selected = await p.locator('.note-item.selected').count();
+    const title = await p.inputValue('#note-title');
+    check('список: две заметки, первая открыта', count === 2 && selected === 1 && title === 'Покупки', { count, selected, title });
+    check('старт без ошибок в консоли', errors.length === 0, errors.join(' | '));
+  });
+
+  await withPage(browser, async (p) => {
+    await p.fill('#search', 'Идеи');
+    await p.waitForTimeout(120);
+    const filtered = await p.locator('.note-item').count();
+    const first = await p.locator('.note-item .n-title').first().textContent();
+    await p.fill('#search', '');
+    await p.waitForTimeout(120);
+    const back = await p.locator('.note-item').count();
+    check('поиск фильтрует и очищается', filtered === 1 && first === 'Идеи' && back === 2, { filtered, first, back });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#note-body');
+    await p.keyboard.press('Control+n');
+    await p.waitForTimeout(150);
+    const count = await p.locator('.note-item').count();
+    const focused = await p.evaluate(() => document.activeElement.id);
+    check('Ctrl+N создаёт заметку и ставит курсор в заголовок', count === 3 && focused === 'note-title', { count, focused });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#btn-pin');
+    await p.waitForTimeout(150);
+    const section = await p.locator('.list-section').first().textContent().catch(() => '');
+    const pinned = await p.evaluate(() => window.__state.notes.find((n) => n.id === '1').pinned);
+    check('закреп уводит заметку в раздел «Закреплённые»', pinned === true && section === 'Закреплённые', { pinned, section });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#btn-delete');
+    const dialogOpen = await p.evaluate(() => !document.getElementById('modal-overlay').hidden);
+    await p.click('#dlg-cancel');
+    const afterCancel = await p.locator('.note-item').count();
+    await p.click('#btn-delete');
+    await p.click('#dlg-confirm');
+    await p.waitForTimeout(150);
+    const afterDelete = await p.locator('.note-item').count();
+    check('удаление спрашивает и отменяется', dialogOpen === true && afterCancel === 2 && afterDelete === 1, {
+      dialogOpen,
+      afterCancel,
+      afterDelete,
+    });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#pane-list', { button: 'right', position: { x: 100, y: 300 } });
+    await p.waitForSelector('.ctx-menu');
+    const labels = await p.locator('.ctx-item').allTextContents();
+    const hints = await p.locator('.ctx-kbd').count();
+    const inside = await p.evaluate(() => {
+      const r = document.querySelector('.ctx-menu').getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    });
+    check(
+      'меню по правому клику: четыре строки без подсказок клавиш',
+      labels.length === 4 && hints === 0 && inside &&
+        labels.join('|') === 'Создать|Вставить из буфера|Подключить Telegram|Настройки',
+      { labels, hints, inside }
+    );
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#btn-settings');
+    await p.waitForTimeout(150);
+    const visible = await p.evaluate(() => !document.getElementById('settings').hidden);
+    const version = await p.textContent('#app-version');
+    const mark = await p.locator('.brand-word').count();
+    const idx = await p.evaluate(() => document.getElementById('seg-theme').style.getPropertyValue('--i'));
+    check('настройки: версия, знак, тема на месте', visible && version === '1.5.0' && mark === 1 && idx === '0', {
+      visible,
+      version,
+      mark,
+      idx,
+    });
+
+    await p.click('.seg-btn[data-value="light"]');
+    await p.waitForTimeout(200);
+    const theme = await p.evaluate(() => document.documentElement.dataset.theme);
+    const saved = await p.evaluate(() => window.__state.settings.theme);
+    const windowTheme = await p.evaluate(() => window.__state.calls.filter((c) => c.cmd === 'setTheme').pop().args);
+    check('переключение темы сохраняется и уходит в окно', theme === 'light' && saved === 'light' && windowTheme === 'light', {
+      theme,
+      saved,
+      windowTheme,
+    });
+
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    const closed = await p.evaluate(() => document.getElementById('settings').hidden);
+    check('Escape закрывает настройки', closed === true, { closed });
+  });
+
+  await withPage(browser, async (p) => {
+    const stray = await p.evaluate(() => ({
+      emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText),
+      emptyTitles: [...document.querySelectorAll('.n-title')].filter((e) => !e.textContent.trim()).length,
+    }));
+    check('в интерфейсе нет эмодзи и пустых заголовков', stray.emoji === false && stray.emptyTitles === 0, stray);
+  });
+
+  await browser.close();
+
+  const failed = results.filter((r) => !r.pass);
+  for (const r of results) {
+    const mark = r.pass ? 'ok  ' : 'FAIL';
+    console.log(`${mark} ${r.name}${r.pass ? '' : '  ' + JSON.stringify(r.detail)}`);
+  }
+  console.log(`\n${results.length - failed.length}/${results.length} проверок прошло`);
+  process.exitCode = failed.length ? 1 : 0;
+})();
