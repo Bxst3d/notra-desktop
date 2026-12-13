@@ -300,10 +300,9 @@ main {
   letter-spacing: -0.01em;
 }
 .pane-head #list-title {
-  font-family: "Fraunces", Georgia, serif;
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: -0.015em;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .pane-head .count { font-size: 12px; font-weight: 500; color: var(--text-3); }
 
@@ -842,11 +841,13 @@ main {
    Язык взят из референса recent.design: иконка вспыхивает и играет один короткий
    жест. Жест оставлен только там, где он по смыслу: закреп качается вокруг верхней
    точки, корзина приподнимает крышку. Плюс и шестерёнка проворачиваются под курсором.
-   Поиск неподвижен: любое движение в поле ввода читается как шум. */
+   Лупа не анимируется сама по себе — она вздрагивает один раз в ответ на нажатие
+   в поле поиска, чтобы движение совпадало с действием. */
 
 .icon { transform-box: view-box; }
 #btn-pin .icon { transform-origin: 12px 3.4px; }
 #btn-delete .icon { transform-origin: 12px 6px; }
+.search-wrap .icon { transform-origin: 11px 11px; }
 .tg-mark { transform-origin: 12px 12px; }
 .tg-refresh .icon { transform-origin: 12px 12px; }
 
@@ -883,6 +884,16 @@ main {
   64% { transform: translate(1px, -1px) rotate(3deg); }
   100% { transform: translate(0, 0) rotate(0deg); }
 }
+/* поиск: лупа вздрагивает вокруг линзы, размах гаснет к концу */
+@keyframes ico-shudder {
+  0% { transform: translateY(-50%) rotate(0deg); }
+  14% { transform: translateY(-50%) rotate(-10deg); }
+  30% { transform: translateY(-50%) rotate(8deg); }
+  46% { transform: translateY(-50%) rotate(-5.5deg); }
+  62% { transform: translateY(-50%) rotate(3.5deg); }
+  78% { transform: translateY(-50%) rotate(-1.8deg); }
+  100% { transform: translateY(-50%) rotate(0deg); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   /* один проход при старте, тайминги сняты с референса */
@@ -894,6 +905,10 @@ main {
   body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-lift 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
   .tg-refresh:hover .icon { animation: ico-lit 0.7s ease-out 1, ico-spin 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) 1; }
   .note-item.tg:hover .tg-mark { animation: ico-lit 0.62s ease-out 1, ico-takeoff 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
+
+  /* поиск: жест запускается нажатием в поле, длительность чуть больше остальных,
+     чтобы затухание читалось, а не мелькало */
+  .search-wrap .icon.shake { animation: ico-shudder 0.55s cubic-bezier(0.3, 0.9, 0.4, 1) 1; }
 
   /* плюс: кнопка приподнимается, иконка проворачивается на пол-оборота —
      на 180° плюс остаётся плюсом, поэтому жест читается как «сделать ещё одну» */

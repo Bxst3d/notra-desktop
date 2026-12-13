@@ -986,6 +986,18 @@ $('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePi
 $('btn-settings').addEventListener('click', (e) => { e.currentTarget.blur(); openSettings(); });
 $('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
 
+// лупа вздрагивает при нажатии на поле поиска: один короткий затухающий жест
+{
+  const searchIcon = document.querySelector('.search-wrap .icon');
+  const shudder = () => {
+    searchIcon.classList.remove('shake');
+    void searchIcon.getBoundingClientRect(); // перезапуск анимации без реflow-паузы
+    searchIcon.classList.add('shake');
+  };
+  $('search').addEventListener('pointerdown', shudder);
+  searchIcon.addEventListener('animationend', () => searchIcon.classList.remove('shake'));
+}
+
 listEl.addEventListener('click', (e) => {
   if (e.target.closest('#tg-refresh')) {
     e.stopPropagation(); // don't let the click reach the list pill-menu handler
