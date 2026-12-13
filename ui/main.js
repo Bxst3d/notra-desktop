@@ -15,7 +15,7 @@ let tgNotes = [];
 let tgConnected = false;
 let tgViewId = null;
 let tgLoading = false; // first sync still on its way and nothing cached to show
-let settings = { theme: 'dark', confirm_close: true, autostart: false, proxy: '' };
+let settings = { theme: 'dark', lang: 'system', confirm_close: true, autostart: false, proxy: '' };
 let settingsOpen = false; // the settings page is shown in the editor pane
 let appVersion = '';
 let resolveReady;
@@ -30,7 +30,7 @@ function noteById(id) {
 function noteTitle(n) {
   if (n.title.trim()) return n.title.trim();
   const first = n.body.trim().split('\n')[0].trim();
-  return first ? first.slice(0, 60) : 'Новая заметка';
+  return first ? first.slice(0, 60) : t('note.untitled');
 }
 
 function preview(n) {
@@ -46,12 +46,12 @@ function fmtDate(ts) {
   const now = new Date();
   const yest = new Date(now);
   yest.setDate(now.getDate() - 1);
-  const hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  if (d.toDateString() === now.toDateString()) return `Сегодня ${hm}`;
-  if (d.toDateString() === yest.toDateString()) return `Вчера ${hm}`;
+  const hm = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return t('date.today', { time: hm });
+  if (d.toDateString() === yest.toDateString()) return t('date.yesterday', { time: hm });
   if (d.getFullYear() === now.getFullYear())
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function filteredNotes() {
@@ -91,7 +91,7 @@ function renderList() {
   };
 
   if (pinned.length) {
-    addSection('Закреплённые');
+    addSection(t('list.pinned'));
     pinned.forEach(addItem);
   }
   rest.forEach(addItem);
@@ -104,7 +104,7 @@ function renderList() {
     head.className = 'list-section tg-head';
     head.innerHTML =
       '<span>Telegram · ' + tgv.length + '</span>' +
-      '<button id="tg-refresh" class="tg-refresh" title="Обновить" aria-label="Обновить Telegram">' +
+      '<button id="tg-refresh" class="tg-refresh" title="' + t('tg.refresh.title') + '" aria-label="' + t('tg.refresh.aria') + '">' +
       '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>';
     frag.appendChild(head);
     if (tgLoading && !tgNotes.length) {
@@ -141,7 +141,7 @@ function renderList() {
   $('list-count').textContent = filtered.length ? String(filtered.length) : '';
   $('list-empty').hidden = filtered.length > 0 || (tgLoading && !tgNotes.length);
   $('list-empty').querySelector('p').textContent =
-    query && !filtered.length ? 'Ничего не найдено' : 'Нет заметок';
+    query && !filtered.length ? t('list.empty.search') : t('list.empty.none');
   if (settingsOpen) renderSettings();
 }
 
@@ -149,7 +149,7 @@ function updateButtons() {
   const n = currentId ? noteById(currentId) : null;
   $('btn-pin').disabled = $('btn-delete').disabled = !n;
   $('btn-pin').classList.toggle('pinned', !!(n && n.pinned));
-  $('btn-pin').title = n && n.pinned ? 'Открепить' : 'Закрепить';
+  $('btn-pin').title = n && n.pinned ? t('ctx.unpin') : t('btn.pin');
 }
 
 function showEditor(show) {
@@ -272,7 +272,7 @@ function tgSplit(text) {
   const lines = mdPlainify(text).split('\n');
   const firstIdx = lines.findIndex((l) => l.trim());
   const first = firstIdx >= 0 ? lines[firstIdx].trim() : '';
-  if (!first) return { title: '[медиа]', rest: '' };
+  if (!first) return { title: t('note.media'), rest: '' };
   const words = first.split(/\s+/);
   let title = '';
   for (const w of words) {
@@ -373,10 +373,10 @@ function confirmDelete() {
   const n = currentId ? noteById(currentId) : null;
   if (!n) return;
   pendingDeleteId = n.id;
-  const t = n.title.trim();
-  $('dlg-text').textContent = t
-    ? `«${t}» будет удалена безвозвратно.`
-    : 'Заметка будет удалена безвозвратно.';
+  const title = n.title.trim();
+  $('dlg-text').textContent = title
+    ? t('dlg.delete.text', { title })
+    : t('dlg.delete.text.plain');
   closeMenu();
   $('modal-overlay').hidden = false;
   $('dlg-confirm').focus();
@@ -478,32 +478,35 @@ document.addEventListener('contextmenu', (e) => {
   if (field) {
     const noSel = field.selectionStart === field.selectionEnd;
     showMenu(e.clientX, e.clientY, [
-      { label: 'Вырезать', disabled: noSel, action: () => document.execCommand('cut') },
-      { label: 'Копировать', disabled: noSel, action: () => document.execCommand('copy') },
-      { label: 'Вставить', action: () => pasteInto(field) },
+      { label: t('ctx.cut'), disabled: noSel, action: () => document.execCommand('cut') },
+      { label: t('ctx.copy'), disabled: noSel, action: () => document.execCommand('copy') },
+      { label: t('ctx.paste'), action: () => pasteInto(field) },
       { sep: true },
-      { label: 'Выделить всё', action: () => field.select() },
+      { label: t('ctx.selectall'), action: () => field.select() },
     ]);
   } else if (item && item.classList.contains('tg')) {
     const id = Number(item.dataset.tgId);
     selectTg(id);
     const n = tgNotes.find((x) => x.id === id);
     showMenu(e.clientX, e.clientY, [
-      { label: 'Копировать текст', action: () => copyText(n ? n.text : '') },
-      { label: 'Создать копию как заметку', action: () => tgToNote(id) },
+      { label: t('ctx.copytext'), action: () => copyText(n ? n.text : '') },
+      { label: t('ctx.copyasnote'), action: () => tgToNote(id) },
       { sep: true },
-      { label: 'Скрыть из списка', action: () => tgHide(id) },
+      { label: t('ctx.hide'), action: () => tgHide(id) },
     ]);
   } else if (item) {
     if (item.dataset.id !== currentId) selectNote(item.dataset.id);
     const n = noteById(item.dataset.id);
     const urls = n ? noteUrls(n) : [];
     showMenu(e.clientX, e.clientY, [
-      { label: n && n.pinned ? 'Открепить' : 'Закрепить', action: () => togglePin() },
+      { label: n && n.pinned ? t('ctx.unpin') : t('ctx.pin'), action: () => togglePin() },
       ...(urls.length
         ? [
             {
-              label: urls.length === 1 ? 'Открыть ссылку' : 'Открыть все ссылки (' + Math.min(urls.length, 5) + ')',
+              label:
+                urls.length === 1
+                  ? t('ctx.openlink')
+                  : t('ctx.openlinks', { n: Math.min(urls.length, 5) }),
               action: () =>
                 urls.slice(0, 5).forEach((u) =>
                   invoke('plugin:opener|open_url', { url: u }).catch(() => {})
@@ -512,7 +515,7 @@ document.addEventListener('contextmenu', (e) => {
           ]
         : []),
       { sep: true },
-      { label: 'Удалить', danger: true, action: () => confirmDelete() },
+      { label: t('ctx.delete'), danger: true, action: () => confirmDelete() },
     ]);
   } else if (e.target.closest('#pane-list')) {
     showCreatePill(e.clientX, e.clientY);
@@ -522,9 +525,9 @@ document.addEventListener('contextmenu', (e) => {
 function showCreatePill(x, y) {
   // три строки: создать, вставить, обновить Telegram. Отключение живёт в настройках
   const items = [
-    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
+    { label: t('ctx.create'), ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
     {
-      label: 'Вставить из буфера',
+      label: t('ctx.pastebuffer'),
       ico: ['M9 3h6v3H9z', 'M7 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1'],
       action: () => pasteAsNote(),
     },
@@ -532,13 +535,13 @@ function showCreatePill(x, y) {
   const plane = ['M22 2 11 13', 'M22 2 15 22l-4-9-9-4z'];
   const refresh = ['M21 12a9 9 0 1 1-2.6-6.4', 'M21 3v6h-6'];
   if (tgConnected) {
-    items.push({ label: 'Обновить Telegram', ico: refresh, action: () => syncTg(true) });
+    items.push({ label: t('ctx.refresh'), ico: refresh, action: () => syncTg(true) });
   } else {
-    items.push({ label: 'Подключить Telegram', ico: plane, action: () => openTgModal() });
+    items.push({ label: t('ctx.connect'), ico: plane, action: () => openTgModal() });
   }
   items.push({ sep: true });
   items.push({
-    label: 'Настройки',
+    label: t('ctx.settings'),
     ico: [
       'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
       'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
@@ -617,12 +620,12 @@ function renderTgHead() {
   const btn = head.querySelector('#tg-refresh');
   if (btn) btn.classList.toggle('spinning', tgSyncing || tgLoading);
   head.classList.toggle('error', tgStatusFlash === 'error' || tgStatusFlash === 'open-err');
-  if (tgStatusFlash === 'syncing') span.textContent = 'Telegram · синхронизация…';
-  else if (tgStatusFlash === 'updated') span.textContent = 'Telegram · обновлено';
-  else if (tgStatusFlash === 'error') span.textContent = 'Telegram · ошибка обновления';
-  else if (tgStatusFlash === 'opened') span.textContent = 'Telegram · ссылка открыта';
-  else if (tgStatusFlash === 'open-err') span.textContent = 'Telegram · не удалось открыть ссылку';
-  else if (tgLoading && !tgNotes.length) span.textContent = 'Telegram · загрузка…';
+  if (tgStatusFlash === 'syncing') span.textContent = t('tg.status.syncing');
+  else if (tgStatusFlash === 'updated') span.textContent = t('tg.status.updated');
+  else if (tgStatusFlash === 'error') span.textContent = t('tg.status.error');
+  else if (tgStatusFlash === 'opened') span.textContent = t('tg.status.linkok');
+  else if (tgStatusFlash === 'open-err') span.textContent = t('tg.status.linkfail');
+  else if (tgLoading && !tgNotes.length) span.textContent = t('tg.status.loading');
   else span.textContent = 'Telegram · ' + tgNotes.length;
 }
 
@@ -693,6 +696,14 @@ async function tgDisconnect() {
 
 const THEME_KEY = 'tasks.theme'; // the effective theme, read before the first paint (index.html)
 
+// язык меняется редко: проще перерисовать список и настройки, чем ловить каждую строку
+function applyLang(pref) {
+  setLang(pref);
+  renderList();
+  if (settingsOpen) renderSettings();
+  else if (currentId) selectNote(currentId);
+}
+
 function applyTheme(pref) {
   const eff =
     pref === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
@@ -708,11 +719,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (settings.theme === 'system') applyTheme('system');
 });
 
-function plural(n, one, few, many) {
-  const a = n % 10;
-  const b = n % 100;
-  return n + ' ' + (a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many);
-}
+
 
 function openSettings() {
   flushSave();
@@ -749,13 +756,18 @@ function renderSettings() {
   $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
   });
+  const langs = ['system', 'ru', 'en'];
+  $('seg-lang').style.setProperty('--i', String(Math.max(0, langs.indexOf(settings.lang))));
+  $('seg-lang').querySelectorAll('.seg-btn').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.value === settings.lang));
+  });
   $('sw-confirm').setAttribute('aria-checked', String(settings.confirm_close));
   $('sw-autostart').setAttribute('aria-checked', String(settings.autostart));
   $('tg-state').textContent = tgConnected
-    ? 'Подключено · ' + plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений')
+    ? t('tg.state.connected', { n: plural(tgNotes.length, 'tg.count') })
     : tgNotes.length
-      ? plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений') + ' из кэша, нет связи'
-      : 'Не подключено';
+      ? t('tg.state.cached', { n: plural(tgNotes.length, 'tg.count') })
+      : t('tg.state.none');
   $('tg-off').hidden = !(tgConnected || tgNotes.length);
   $('app-version').textContent = appVersion;
 }
@@ -764,6 +776,7 @@ async function saveSettings(patch) {
   const next = { ...settings, ...patch };
   settings = next;
   if (patch.theme) applyTheme(next.theme);
+  if (patch.lang) applyLang(next.lang);
   renderSettings();
   try {
     settings = await invoke('set_settings', { s: next });
@@ -828,6 +841,13 @@ window.addEventListener('blur', () => {
   segEl.classList.remove('dragging');
   segDrag = null;
 });
+$('seg-lang').addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-btn');
+  if (!b) return;
+  const items = [...$('seg-lang').querySelectorAll('.seg-btn')];
+  $('seg-lang').style.setProperty('--i', String(items.indexOf(b)));
+  if (b.dataset.value !== settings.lang) saveSettings({ lang: b.dataset.value });
+});
 $('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
 $('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
 $('set-proxy').addEventListener('change', (e) => saveSettings({ proxy: e.target.value }));
@@ -850,14 +870,14 @@ function showTgStep() {
     $('tg-step-' + s).hidden = s !== tgStep;
   });
   const titles = {
-    api: 'Подключить Telegram',
-    phone: 'Вход в Telegram',
-    code: 'Код подтверждения',
-    password: 'Облачный пароль',
+    api: t('tg.connect.title'),
+    phone: t('tg.login.title'),
+    code: t('tg.code.title'),
+    password: t('tg.password.title'),
   };
   $('tg-title').textContent = titles[tgStep];
   $('tg-next').textContent =
-    tgStep === 'api' ? 'Сохранить' : tgStep === 'phone' ? 'Отправить код' : 'Далее';
+    tgStep === 'api' ? t('tg.save') : tgStep === 'phone' ? t('tg.send') : t('tg.next');
   const focusMap = { api: 'tg-api-id', phone: 'tg-phone', code: 'tg-code', password: 'tg-password' };
   setTimeout(() => $(focusMap[tgStep]).focus(), 50);
 }
@@ -893,7 +913,7 @@ async function tgNext() {
       const r = await invoke('tg_verify', { code: $('tg-code').value });
       if (r.need_password) {
         tgStep = 'password';
-        $('tg-hint').textContent = r.hint ? 'Подсказка: ' + r.hint : '';
+        $('tg-hint').textContent = r.hint ? t('tg.hint', { hint: r.hint }) : '';
         showTgStep();
       } else {
         await tgConnectedDone();
@@ -901,7 +921,7 @@ async function tgNext() {
     } else if (tgStep === 'password') {
       const r = await invoke('tg_verify_password', { password: $('tg-password').value });
       if (r.need_password) {
-        tgSetError('Неверный пароль');
+        tgSetError(t('tg.err.password'));
         $('tg-password').value = '';
         $('tg-password').focus();
       } else {
@@ -1321,6 +1341,7 @@ function __runUitest(mode) {
     /* settings stay at their defaults */
   }
   applyTheme(settings.theme);
+  applyLang(settings.lang);
   // один проход жестов по иконкам при старте; дальше они отзываются на наведение
   document.body.classList.add('boot');
   setTimeout(() => document.body.classList.remove('boot'), 3400);

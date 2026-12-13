@@ -16,6 +16,8 @@ use windows_sys::Win32::System::Registry::{
 pub struct Settings {
     /// "dark" (chocolate), "light" (cream) or "system"
     pub theme: String,
+    /// "ru", "en" or "system" (follow the Windows display language)
+    pub lang: String,
     /// ask before the window is closed with the close button or Alt+F4; Ctrl+W always closes at once
     pub confirm_close: bool,
     /// start together with Windows
@@ -26,7 +28,13 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: "dark".into(), confirm_close: true, autostart: false, proxy: String::new() }
+        Settings {
+            theme: "dark".into(),
+            lang: "system".into(),
+            confirm_close: true,
+            autostart: false,
+            proxy: String::new(),
+        }
     }
 }
 
@@ -62,6 +70,9 @@ pub fn get_settings() -> Settings {
 pub fn set_settings(mut s: Settings) -> Result<Settings, String> {
     if !matches!(s.theme.as_str(), "dark" | "light" | "system") {
         return Err("Неизвестная тема".into());
+    }
+    if !matches!(s.lang.as_str(), "ru" | "en" | "system") {
+        return Err("Неизвестный язык".into());
     }
     s.proxy = s.proxy.trim().to_string();
     set_autostart(s.autostart)?;

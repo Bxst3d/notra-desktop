@@ -20,7 +20,7 @@ function stub() {
       { id: '1', title: 'Покупки', body: 'молоко, хлеб', created: 1765500000000, updated: 1765500000000, pinned: false },
       { id: '2', title: 'Идеи', body: 'переписать поиск', created: 1765490000000, updated: 1765490000000, pinned: false },
     ],
-    settings: { theme: 'dark', confirm_close: true, autostart: false, proxy: '' },
+    settings: { theme: 'dark', lang: 'ru', confirm_close: true, autostart: false, proxy: '' },
     calls: [],
     seq: 2,
   });
@@ -208,6 +208,32 @@ async function withPage(browser, fn) {
     await p.waitForTimeout(150);
     const closed = await p.evaluate(() => document.getElementById('settings').hidden);
     check('Escape закрывает настройки', closed === true, { closed });
+  });
+
+  await withPage(browser, async (p) => {
+    await p.click('#btn-settings');
+    await p.click('#seg-lang .seg-btn[data-value="en"]');
+    await p.waitForTimeout(300);
+    const heading = await p.textContent('.settings-title');
+    const theme = await p.textContent('#seg-theme .seg-btn[data-value="dark"]');
+    const proxy = await p.textContent('[data-i18n="set.proxy"]');
+    const stored = await p.evaluate(() => window.__state.settings.lang);
+    check(
+      'переключение на английский переводит настройки',
+      heading === 'Settings' && theme === 'Chocolate' && proxy === 'Proxy' && stored === 'en',
+      { heading, theme, proxy, stored }
+    );
+
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    await p.click('#pane-list', { button: 'right', position: { x: 100, y: 400 } });
+    await p.waitForSelector('.ctx-menu');
+    const labels = await p.locator('.ctx-item').allTextContents();
+    check(
+      'меню после переключения тоже английское',
+      labels.join('|') === 'New note|Paste from clipboard|Connect Telegram|Settings',
+      { labels }
+    );
   });
 
   await withPage(browser, async (p) => {

@@ -15,7 +15,7 @@
 - Search across titles and text, pinned notes in their own section.
 - Telegram: Saved Messages show up in the list with a short title; the full text opens in the editor. Links, including ones embedded in words, open in the browser. A message can be hidden from the list and stays in Telegram. While a sync is running, the list already shows the cached messages.
 - Themes "Chocolate" (dark) and "Cream" (light), or follow the system.
-- Settings: theme, confirmation on close, start with Windows, proxy for Telegram.
+- Settings: theme, interface language, confirmation on close, start with Windows, proxy for Telegram.
 - Glass context menus and dialogs over Mica.
 
 ## Screenshots
@@ -97,7 +97,7 @@ cargo tauri build --bundles nsis   # installer, needs tauri-cli
 The interface is tested separately in plain Chromium: a stateful stub stands in for Tauri, so the suite runs without building the app.
 
 ```bash
-node tests/ui.test.js              # 11 checks: list, search, menu, themes, dialogs
+node tests/ui.test.js              # 13 checks: list, search, menu, themes, languages, dialogs
 ```
 
 Requires `playwright` (`npm i -g playwright && npx playwright install chromium`).

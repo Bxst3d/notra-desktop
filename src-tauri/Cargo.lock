@@ -2999,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "notra"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "grammers-client",
  "grammers-mtsender",

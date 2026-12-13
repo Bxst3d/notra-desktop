@@ -10,9 +10,9 @@
 <body>
   <header id="titlebar" data-tauri-drag-region>
     <div class="traffic">
-      <button class="tl tl-close" id="btn-close" aria-label="Закрыть окно"></button>
-      <button class="tl tl-min" id="btn-min" aria-label="Свернуть окно"></button>
-      <button class="tl tl-max" id="btn-max" aria-label="Развернуть окно"></button>
+      <button class="tl tl-close" id="btn-close" aria-label="Закрыть окно" data-i18n-aria="win.close"></button>
+      <button class="tl tl-min" id="btn-min" aria-label="Свернуть окно" data-i18n-aria="win.min"></button>
+      <button class="tl tl-max" id="btn-max" aria-label="Развернуть окно" data-i18n-aria="win.max"></button>
     </div>
 
     <div class="search-wrap">
@@ -20,17 +20,17 @@
         <circle cx="11" cy="11" r="6.2"/>
         <path d="M15.6 15.6 20 20"/>
       </svg>
-      <input id="search" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск заметок">
+      <input id="search" type="text" placeholder="Поиск" data-i18n-ph="search.ph" autocomplete="off" spellcheck="false" aria-label="Поиск заметок" data-i18n-aria="search.aria">
     </div>
 
     <div class="tb-actions">
-      <button class="tb-btn" id="btn-pin" title="Закрепить" aria-label="Закрепить заметку" disabled>
+      <button class="tb-btn" id="btn-pin" title="Закрепить" data-i18n-title="btn.pin" aria-label="Закрепить заметку" data-i18n-aria="btn.pin.aria" disabled>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 21s-6.2-4.8-6.2-10.2a6.2 6.2 0 1 1 12.4 0C18.2 16.2 12 21 12 21Z"/>
           <circle cx="12" cy="10.6" r="2.1"/>
         </svg>
       </button>
-      <button class="tb-btn tb-danger" id="btn-delete" title="Удалить заметку" aria-label="Удалить заметку" disabled>
+      <button class="tb-btn tb-danger" id="btn-delete" title="Удалить заметку" data-i18n-title="btn.delete" aria-label="Удалить заметку" data-i18n-aria="btn.delete" disabled>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <g class="lid">
             <path d="M4 7h16"/>
@@ -42,12 +42,12 @@
           </g>
         </svg>
       </button>
-      <button class="tb-btn tb-accent" id="btn-new" title="Новая заметка (Ctrl+N)" aria-label="Новая заметка">
+      <button class="tb-btn tb-accent" id="btn-new" title="Новая заметка (Ctrl+N)" data-i18n-title="btn.new.title" aria-label="Новая заметка" data-i18n-aria="btn.new">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5v14M5 12h14"/>
         </svg>
       </button>
-      <button class="tb-btn" id="btn-settings" title="Настройки (Ctrl+,)" aria-label="Настройки">
+      <button class="tb-btn" id="btn-settings" title="Настройки (Ctrl+,)" data-i18n-title="btn.settings.title" aria-label="Настройки" data-i18n-aria="btn.settings">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -63,9 +63,9 @@
         <span id="list-count" class="count"></span>
       </div>
       <div id="list-scroll">
-        <div id="note-list" role="listbox" aria-label="Список заметок"></div>
+        <div id="note-list" role="listbox" aria-label="Список заметок" data-i18n-aria="list.aria"></div>
         <div id="list-empty" class="empty-mini" hidden>
-          <p>Ничего не найдено</p>
+          <p data-i18n="list.empty.search">Ничего не найдено</p>
         </div>
       </div>
     </aside>
@@ -74,8 +74,8 @@
       <div id="editor" class="editor" hidden>
         <div class="editor-inner">
           <div class="editor-meta" id="meta"></div>
-          <input id="note-title" placeholder="Заголовок" autocomplete="off" spellcheck="false" aria-label="Заголовок заметки">
-          <textarea id="note-body" placeholder="Начните писать…" spellcheck="false" aria-label="Текст заметки"></textarea>
+          <input id="note-title" placeholder="Заголовок" data-i18n-ph="editor.title.ph" autocomplete="off" spellcheck="false" aria-label="Заголовок заметки" data-i18n-aria="editor.title.aria">
+          <textarea id="note-body" placeholder="Начните писать…" data-i18n-ph="editor.body.ph" spellcheck="false" aria-label="Текст заметки" data-i18n-aria="editor.body.aria"></textarea>
           <div id="note-body-view" class="note-body-view" hidden></div>
         </div>
       </div>
@@ -84,44 +84,51 @@
           <rect x="4.5" y="3" width="15" height="18" rx="3"/>
           <path d="M8.5 9h7M8.5 13h7M8.5 17h4"/>
         </svg>
-        <h2>Заметка не выбрана</h2>
-        <p>Выберите заметку слева или создайте новую</p>
-        <button id="btn-create" class="accent-btn">Новая заметка</button>
+        <h2 data-i18n="editor.empty.title">Заметка не выбрана</h2>
+        <p data-i18n="editor.empty.text">Выберите заметку слева или создайте новую</p>
+        <button id="btn-create" class="accent-btn" data-i18n="btn.new">Новая заметка</button>
       </div>
       <div id="settings" class="settings" hidden>
         <div class="settings-inner">
-          <h1 class="settings-title">Настройки</h1>
+          <h1 class="settings-title" data-i18n="settings.title">Настройки</h1>
 
-          <h2 class="set-group">Внешний вид</h2>
+          <h2 class="set-group" data-i18n="settings.appearance">Внешний вид</h2>
           <div class="seg" id="seg-theme" style="--i: 0">
-            <button class="seg-btn" data-value="dark" aria-pressed="true">Шоколад</button>
-            <button class="seg-btn" data-value="light" aria-pressed="false">Крем</button>
-            <button class="seg-btn" data-value="system" aria-pressed="false">Система</button>
+            <button class="seg-btn" data-value="dark" aria-pressed="true" data-i18n="theme.dark">Шоколад</button>
+            <button class="seg-btn" data-value="light" aria-pressed="false" data-i18n="theme.light">Крем</button>
+            <button class="seg-btn" data-value="system" aria-pressed="false" data-i18n="theme.system">Система</button>
           </div>
 
-          <h2 class="set-group">Поведение</h2>
+          <h2 class="set-group" data-i18n="settings.language">Язык</h2>
+          <div class="seg" id="seg-lang" style="--i: 0">
+            <button class="seg-btn" data-value="system" aria-pressed="true" data-i18n="lang.system">Система</button>
+            <button class="seg-btn" data-value="ru" aria-pressed="false" data-i18n="lang.ru">Русский</button>
+            <button class="seg-btn" data-value="en" aria-pressed="false" data-i18n="lang.en">English</button>
+          </div>
+
+          <h2 class="set-group" data-i18n="settings.behavior">Поведение</h2>
           <div class="set-row">
             <div class="set-text">
-              <span class="set-label">Подтверждать закрытие</span>
+              <span class="set-label" data-i18n="set.confirm">Подтверждать закрытие</span>
             </div>
-            <button class="switch" id="sw-confirm" role="switch" aria-checked="true" aria-label="Подтверждать закрытие"></button>
+            <button class="switch" id="sw-confirm" role="switch" aria-checked="true" aria-label="Подтверждать закрытие" data-i18n-aria="set.confirm"></button>
           </div>
           <div class="set-row">
-            <div class="set-text"><span class="set-label">Запускать вместе с Windows</span></div>
-            <button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Запускать вместе с Windows"></button>
+            <div class="set-text"><span class="set-label" data-i18n="set.autostart">Запускать вместе с Windows</span></div>
+            <button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Запускать вместе с Windows" data-i18n-aria="set.autostart"></button>
           </div>
 
           <h2 class="set-group">Telegram</h2>
           <div class="set-row">
             <div class="set-text">
-              <span class="set-label">Прокси</span>
-              <span class="set-sub">Пусто — подберётся автоматически</span>
+              <span class="set-label" data-i18n="set.proxy">Прокси</span>
+              <span class="set-sub" data-i18n="set.proxy.sub">Пусто — подберётся автоматически</span>
             </div>
-            <input id="set-proxy" class="dlg-input" placeholder="socks5://127.0.0.1:10808" autocomplete="off" spellcheck="false" aria-label="Прокси для Telegram">
+            <input id="set-proxy" class="dlg-input" placeholder="socks5://127.0.0.1:10808" autocomplete="off" spellcheck="false" aria-label="Прокси для Telegram" data-i18n-aria="set.proxy.aria">
           </div>
           <div class="set-row">
             <div class="set-text"><span class="set-label" id="tg-state"></span></div>
-            <button class="set-link" id="tg-off" hidden>Отключить</button>
+            <button class="set-link" id="tg-off" hidden data-i18n="set.disconnect">Отключить</button>
           </div>
 
           <div class="brand" id="about">
@@ -142,34 +149,34 @@
         <path d="M22 2 11 13"/>
         <path d="M22 2 15 22l-4-9-9-4z"/>
       </svg>
-      <h3 id="tg-title">Подключить Telegram</h3>
-      <p id="tg-sub" class="dlg-sub">Saved Messages появятся отдельной секцией в списке</p>
+      <h3 id="tg-title" data-i18n="tg.connect.title">Подключить Telegram</h3>
+      <p id="tg-sub" class="dlg-sub" data-i18n="tg.connect.sub">Saved Messages появятся отдельной секцией в списке</p>
 
       <div id="tg-step-api" class="tg-step">
         <input id="tg-api-id" class="dlg-input" placeholder="API ID" autocomplete="off" inputmode="numeric">
         <input id="tg-api-hash" class="dlg-input" placeholder="API Hash" autocomplete="off">
-        <p class="tg-hint">Возьмите на my.telegram.org → API development tools. Хранится локально.</p>
+        <p class="tg-hint" data-i18n="tg.api.hint">Возьмите на my.telegram.org → API development tools. Хранится локально.</p>
       </div>
 
       <div id="tg-step-phone" class="tg-step" hidden>
-        <input id="tg-phone" class="dlg-input" placeholder="+7 900 000-00-00" autocomplete="off" inputmode="tel">
-        <p class="tg-hint">Код подтверждения придёт в Telegram</p>
+        <input id="tg-phone" class="dlg-input" placeholder="+7 900 000-00-00" data-i18n-ph="tg.phone.ph" autocomplete="off" inputmode="tel">
+        <p class="tg-hint" data-i18n="tg.phone.hint">Код подтверждения придёт в Telegram</p>
       </div>
 
       <div id="tg-step-code" class="tg-step" hidden>
-        <input id="tg-code" class="dlg-input" placeholder="Код из Telegram" autocomplete="off" inputmode="numeric">
+        <input id="tg-code" class="dlg-input" placeholder="Код из Telegram" data-i18n-ph="tg.code.ph" autocomplete="off" inputmode="numeric">
       </div>
 
       <div id="tg-step-password" class="tg-step" hidden>
-        <input id="tg-password" class="dlg-input" type="password" placeholder="Облачный пароль (2FA)">
+        <input id="tg-password" class="dlg-input" type="password" placeholder="Облачный пароль (2FA)" data-i18n-ph="tg.password.ph">
         <p class="tg-hint" id="tg-hint"></p>
       </div>
 
       <p id="tg-error" class="tg-error"></p>
 
       <div class="dlg-actions">
-        <button id="tg-cancel" class="dlg-btn">Отмена</button>
-        <button id="tg-next" class="dlg-btn primary">Далее</button>
+        <button id="tg-cancel" class="dlg-btn" data-i18n="dlg.cancel">Отмена</button>
+        <button id="tg-next" class="dlg-btn primary" data-i18n="tg.next">Далее</button>
       </div>
     </div>
   </div>
@@ -180,11 +187,11 @@
         <path d="M12 3v9"/>
         <path d="M18.36 6.64a9 9 0 1 1-12.72 0"/>
       </svg>
-      <h3 id="q-title">Закрыть notra?</h3>
-      <p class="dlg-sub">Окно закроется. Все заметки уже сохранены.</p>
+      <h3 id="q-title" data-i18n="dlg.close.title">Закрыть notra?</h3>
+      <p class="dlg-sub" data-i18n="dlg.close.text">Окно закроется. Все заметки уже сохранены.</p>
       <div class="dlg-actions">
-        <button id="q-cancel" class="dlg-btn">Отмена</button>
-        <button id="q-confirm" class="dlg-btn primary">Закрыть</button>
+        <button id="q-cancel" class="dlg-btn" data-i18n="dlg.cancel">Отмена</button>
+        <button id="q-confirm" class="dlg-btn primary" data-i18n="dlg.close">Закрыть</button>
       </div>
     </div>
   </div>
@@ -197,15 +204,16 @@
         <path d="M6.5 7l.9 12a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9l.9-12"/>
         <path d="M10 11v5M14 11v5"/>
       </svg>
-      <h3 id="dlg-title">Удалить заметку?</h3>
+      <h3 id="dlg-title" data-i18n="dlg.delete.title">Удалить заметку?</h3>
       <p id="dlg-text"></p>
       <div class="dlg-actions">
-        <button id="dlg-cancel" class="dlg-btn">Отмена</button>
-        <button id="dlg-confirm" class="dlg-btn danger">Удалить</button>
+        <button id="dlg-cancel" class="dlg-btn" data-i18n="dlg.cancel">Отмена</button>
+        <button id="dlg-confirm" class="dlg-btn danger" data-i18n="dlg.delete">Удалить</button>
       </div>
     </div>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
