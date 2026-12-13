@@ -29,13 +29,14 @@ function noteById(id) {
 
 function noteTitle(n) {
   if (n.title.trim()) return n.title.trim();
-  const first = n.body.trim().split('\n')[0].trim();
+  const first = Editor.plain(n.body).trim().split('\n')[0].trim();
   return first ? first.slice(0, 60) : t('note.untitled');
 }
 
 function preview(n) {
-  const t = n.body.trim().replace(/\s+/g, ' ');
-  if (n.title.trim() && n.body.trim().startsWith(n.title.trim())) {
+  const text = Editor.plain(n.body).trim();
+  const t = text.replace(/\s+/g, ' ');
+  if (n.title.trim() && text.startsWith(n.title.trim())) {
     return t.slice(n.title.trim().length, 140).trim();
   }
   return t.slice(0, 140);
@@ -57,7 +58,7 @@ function fmtDate(ts) {
 function filteredNotes() {
   if (!query) return notes;
   const q = query.toLowerCase();
-  return notes.filter((n) => `${n.title} ${n.body}`.toLowerCase().includes(q));
+  return notes.filter((n) => `${n.title} ${Editor.plain(n.body)}`.toLowerCase().includes(q));
 }
 
 /* ---------- rendering ---------- */
@@ -232,7 +233,7 @@ function linkified(text) {
 }
 
 function noteUrls(n) {
-  const s = n.title + '\n' + mdPlainify(n.body);
+  const s = n.title + '\n' + mdPlainify(Editor.plain(n.body));
   const urls = [];
   const md = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
   let m;
@@ -253,7 +254,7 @@ function selectNote(id) {
   tgViewId = null;
   setEditorMode('note');
   $('note-title').value = n.title;
-  $('note-body').value = n.body;
+  $('note-body').innerHTML = Editor.toHtml(n.body);
   $('meta').textContent = fmtDate(n.updated);
   showEditor(true);
   updateButtons();
@@ -325,7 +326,7 @@ async function persist() {
   const n = await invoke('save_note', {
     id: currentId,
     title: $('note-title').value,
-    body: $('note-body').value,
+    body: Editor.read($('note-body')),
   });
   const i = notes.findIndex((x) => x.id === n.id);
   if (i >= 0) notes[i] = n;
@@ -1030,42 +1031,7 @@ listEl.addEventListener('click', (e) => {
 });
 
 $('note-title').addEventListener('input', onEdit);
-$('note-body').addEventListener('input', onEdit);
-
-/* Tab / Shift+Tab in the body: indent / unindent. A selection spanning lines shifts whole lines. */
-$('note-body').addEventListener('keydown', (e) => {
-  if (e.key !== 'Tab') return;
-  e.preventDefault();
-  const el = e.target;
-  const v = el.value;
-  const s = el.selectionStart;
-  const end = el.selectionEnd;
-  // insertText keeps the step in the editor's own undo history (Ctrl+Z)
-  const put = (text) => {
-    if (!document.execCommand('insertText', false, text)) {
-      el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  };
-  if (!e.shiftKey && !v.slice(s, end).includes('\n')) {
-    put('\t');
-    return;
-  }
-  const from = v.lastIndexOf('\n', s - 1) + 1;
-  let to = end;
-  if (to > s && v[to - 1] === '\n') to--; // ends at a line start: that line is only touched
-  if (e.shiftKey) {
-    const nl = v.indexOf('\n', to);
-    to = nl < 0 ? v.length : nl;
-  }
-  const block = v.slice(from, to);
-  const out = e.shiftKey ? block.replace(/^(\t| {1,4})/gm, '') : block.replace(/^/gm, '\t');
-  if (out === block) return; // nothing to unindent: don't touch the note
-  el.setSelectionRange(from, to);
-  put(out);
-  const after = el.selectionStart;
-  el.setSelectionRange(from, after);
-});
+Editor.bind($('note-body'), onEdit);
 
 $('search').addEventListener('input', (e) => {
   query = e.target.value.trim();

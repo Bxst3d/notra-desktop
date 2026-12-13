@@ -1,0 +1,223 @@
+// Редактор заметки: contenteditable вместо textarea, чтобы жирность, курсив, ссылки
+// и задачи выглядели так, как будут выглядеть. В файле хранится HTML; всё, что приходит
+// извне (старые заметки, вставка из буфера), проходит через белый список тегов.
+
+const Editor = (() => {
+  const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'A', 'DIV', 'BR', 'SPAN']);
+  const CLASSES = new Set(['task', 'box', 'txt', 'done']);
+
+  const escapeHtml = (s) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function sanitize(html) {
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    const walk = (node) => {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType === 8) {
+          child.remove();
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        if (!ALLOWED.has(child.tagName)) {
+          const frag = document.createDocumentFragment();
+          while (child.firstChild) frag.appendChild(child.firstChild);
+          child.replaceWith(frag);
+          continue;
+        }
+        for (const attr of [...child.attributes]) {
+          const isHref = child.tagName === 'A' && attr.name === 'href';
+          const isClass = attr.name === 'class' && (child.tagName === 'DIV' || child.tagName === 'SPAN');
+          if (!isHref && !isClass) {
+            child.removeAttribute(attr.name);
+            continue;
+          }
+          if (isHref && !/^https?:\/\//i.test(attr.value.trim())) child.removeAttribute('href');
+          if (isClass) {
+            const keep = attr.value.split(/\s+/).filter((c) => CLASSES.has(c));
+            if (keep.length) child.setAttribute('class', keep.join(' '));
+            else child.removeAttribute('class');
+          }
+        }
+        walk(child);
+      }
+    };
+    walk(box);
+    return box.innerHTML;
+  }
+
+  // старые заметки — обычный текст с переводами строк
+  function toHtml(stored) {
+    if (!stored) return '';
+    if (!/<[a-z][\s\S]*>/i.test(stored)) {
+      return stored
+        .split('\n')
+        .map((line) => (line.trim() ? '<div>' + escapeHtml(line) + '</div>' : '<div><br></div>'))
+        .join('');
+    }
+    return sanitize(stored);
+  }
+
+  function plain(html) {
+    if (!html) return '';
+    if (!/<[a-z][\s\S]*>/i.test(html)) return html;
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    return box.innerText.replace(/\u00a0/g, ' ');
+  }
+
+  const bubble = () => document.getElementById('fmt-bar');
+  let savedRange = null;
+
+  function selectionInBody(el) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    return el.contains(range.commonAncestorContainer) ? range : null;
+  }
+
+  function showBar(el) {
+    const range = selectionInBody(el);
+    const bar = bubble();
+    if (!range || range.collapsed) {
+      bar.classList.remove('on');
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    if (!rect.width) {
+      bar.classList.remove('on');
+      return;
+    }
+    savedRange = range.cloneRange();
+    bar.classList.add('on');
+    const w = bar.offsetWidth || 168;
+    const left = Math.max(10, Math.min(window.innerWidth - w - 10, rect.left + rect.width / 2 - w / 2));
+    const editorTop = el.getBoundingClientRect().top;
+    const above = rect.top - 46;
+    const top = above < editorTop - 4 ? rect.bottom + 10 : above;
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+  }
+
+  function restoreSelection() {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    if (savedRange) sel.addRange(savedRange);
+  }
+
+  function exec(cmd) {
+    restoreSelection();
+    document.execCommand(cmd, false, null);
+  }
+
+  function wrapTask() {
+    restoreSelection();
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    let block = sel.getRangeAt(0).startContainer;
+    while (block && block !== document && !(block.nodeType === 1 && block.tagName === 'DIV' && block.parentElement && block.parentElement.id === 'note-body')) {
+      block = block.parentNode;
+    }
+    if (!block || block.nodeType !== 1) return;
+    if (block.classList.contains('task')) {
+      block.classList.remove('task');
+      block.querySelector('.box')?.remove();
+      const txt = block.querySelector('.txt');
+      if (txt) {
+        while (txt.firstChild) block.insertBefore(txt.firstChild, txt);
+        txt.remove();
+      }
+    } else {
+      const txt = document.createElement('span');
+      txt.className = 'txt';
+      while (block.firstChild) txt.appendChild(block.firstChild);
+      const box = document.createElement('span');
+      box.className = 'box';
+      box.setAttribute('contenteditable', 'false');
+      block.classList.add('task');
+      block.appendChild(box);
+      block.appendChild(txt);
+    }
+    block.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function applyLink(url) {
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    restoreSelection();
+    document.execCommand('createLink', false, url);
+  }
+
+  function bind(el, onChange) {
+    el.addEventListener('input', onChange);
+
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        document.execCommand('insertText', false, '\t');
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
+        e.preventDefault();
+        if (e.key === 'k') openLinkField();
+        else document.execCommand(e.key === 'b' ? 'bold' : 'italic', false, null);
+      }
+    });
+
+    // вставка только чистым текстом: чужие стили и скрипты в заметку не попадают
+    el.addEventListener('paste', (e) => {
+      const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      if (!text) return;
+      e.preventDefault();
+      document.execCommand('insertText', false, text);
+    });
+
+    el.addEventListener('click', (e) => {
+      const box = e.target.closest('.box');
+      if (!box) return;
+      const task = box.closest('.task');
+      if (!task) return;
+      task.classList.toggle('done');
+      task.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    document.addEventListener('selectionchange', () => {
+      if (document.activeElement === el) showBar(el);
+      else bubble().classList.remove('on');
+    });
+    el.addEventListener('blur', () => setTimeout(() => bubble().classList.remove('on'), 120));
+
+    const bar = bubble();
+    bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('bold'); showBar(el); });
+    bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('italic'); showBar(el); });
+    bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); bar.classList.remove('on'); });
+
+    const linkBtn = bar.querySelector('[data-cmd="link"]');
+    const field = bar.querySelector('#fmt-link');
+    linkBtn.addEventListener('mousedown', (e) => { e.preventDefault(); openLinkField(); });
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const url = field.value.trim();
+        bar.classList.remove('link');
+        field.value = '';
+        if (url) applyLink(url);
+        el.focus();
+      } else if (e.key === 'Escape') {
+        bar.classList.remove('link');
+        field.value = '';
+        el.focus();
+      }
+    });
+  }
+
+  function openLinkField() {
+    const bar = bubble();
+    if (!bar.classList.contains('on')) return;
+    bar.classList.add('link');
+    const field = bar.querySelector('#fmt-link');
+    field.value = '';
+    setTimeout(() => field.focus(), 0);
+  }
+
+  return { toHtml, plain, read: (el) => sanitize(el.innerHTML), bind, sanitize };
+})();

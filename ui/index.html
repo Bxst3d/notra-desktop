@@ -75,7 +75,7 @@
         <div class="editor-inner">
           <div class="editor-meta" id="meta"></div>
           <input id="note-title" placeholder="Заголовок" data-i18n-ph="editor.title.ph" autocomplete="off" spellcheck="false" aria-label="Заголовок заметки" data-i18n-aria="editor.title.aria">
-          <textarea id="note-body" placeholder="Начните писать…" data-i18n-ph="editor.body.ph" spellcheck="false" aria-label="Текст заметки" data-i18n-aria="editor.body.aria"></textarea>
+          <div id="note-body" class="note-body" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" data-ph="Start typing…" data-i18n-ph="editor.body.ph" aria-label="Текст заметки" data-i18n-aria="editor.body.aria"></div>
           <div id="note-body-view" class="note-body-view" hidden></div>
         </div>
       </div>
@@ -206,7 +206,21 @@
     </div>
   </div>
 
+
+  <div id="fmt-bar" class="fmt-bar glass" role="toolbar" aria-label="Formatting">
+    <button class="fmt-btn" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><span class="glyph g-b">B</span></button>
+    <button class="fmt-btn" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><span class="glyph g-i">I</span></button>
+    <button class="fmt-btn" data-cmd="link" title="Link (Ctrl+K)" aria-label="Insert link">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>
+    </button>
+    <button class="fmt-btn" data-cmd="task" title="Task" aria-label="Turn into a task">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="tick" d="m8.6 12.2 2.3 2.3 4.6-4.9"/></svg>
+    </button>
+    <input id="fmt-link" class="fmt-link" placeholder="https://" spellcheck="false" aria-label="Link address">
+  </div>
+
   <script src="i18n.js"></script>
+  <script src="editor.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

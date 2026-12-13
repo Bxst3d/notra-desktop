@@ -236,9 +236,54 @@ async function withPage(browser, fn) {
     await p.keyboard.press('End');
     await p.keyboard.press('Tab');
     await p.waitForTimeout(120);
-    const body = await p.inputValue('#note-body');
-    // отступ — это символ табуляции, а не пробелы: так он одинаково работает в начале и в середине строки
+    const body = await p.evaluate(() => document.getElementById('note-body').innerText);
+    // отступ — символ табуляции: так он одинаково работает в начале и в середине строки
     check('Tab делает отступ в тексте', body.includes('\t'), { body: JSON.stringify(body) });
+  });
+
+  await withPage(browser, async (p) => {
+    // жирность через выделение и панель над ним
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    const barOn = await p.evaluate(() => document.getElementById('fmt-bar').classList.contains('on'));
+    await p.click('#fmt-bar [data-cmd="bold"]');
+    await p.waitForTimeout(150);
+    const bold = await p.evaluate(() => !!document.querySelector('#note-body b, #note-body strong'));
+    check('выделение вызывает панель, жирность ставится', barOn && bold, { barOn, bold });
+  });
+
+  await withPage(browser, async (p) => {
+    // задача: кнопка в панели, клик по кружку ставит галочку и зачёркивает
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(200);
+    const made = await p.evaluate(() => !!document.querySelector('#note-body .task'));
+    await p.click('#note-body .task .box');
+    await p.waitForTimeout(450);
+    const done = await p.evaluate(() => {
+      const task = document.querySelector('#note-body .task');
+      const txt = task.querySelector('.txt');
+      const after = getComputedStyle(txt, '::after');
+      return { done: task.classList.contains('done'), width: after.width, opacity: getComputedStyle(txt).opacity };
+    });
+    check('задача создаётся и зачёркивается с анимацией', made && done.done && parseFloat(done.width) > 20, { made, done });
   });
 
   await withPage(browser, async (p) => {

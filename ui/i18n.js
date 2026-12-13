@@ -247,7 +247,11 @@ function locale() {
 
 function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
-  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) {
+    const text = t(el.dataset.i18nPh);
+    el.dataset.ph = text;               // для contenteditable, где плейсхолдер рисует CSS
+    if ('placeholder' in el) el.placeholder = text;
+  }
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
 }

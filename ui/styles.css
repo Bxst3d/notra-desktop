@@ -408,15 +408,19 @@ main {
   margin-top: 8px;
   border: none;
   outline: none;
-  resize: none;
   background: transparent;
   color: var(--text);
   font: 400 15px/1.65 var(--font);
   letter-spacing: 0.005em;
   min-height: 300px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 4;
 }
-#note-body { tab-size: 4; }
-#note-body::placeholder { color: var(--text-3); }
+#note-body:empty::before { content: attr(data-ph); color: var(--text-3); pointer-events: none; }
+#note-body a { color: var(--accent); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+#note-body a:hover { text-decoration-style: solid; }
 
 /* read-only rendered view (Telegram messages): real links, selectable text */
 .note-body-view {
@@ -947,6 +951,119 @@ main {
   #btn-settings:hover .icon { transform: rotate(150deg); }
   #btn-new:active { transform: translateY(0) scale(0.92); }
 }
+
+
+/* ---------- задачи в тексте ---------- */
+
+.note-body .task {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.note-body .task .box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4.5px;
+  border-radius: 50%;
+  border: 1.4px solid var(--text-3);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.note-body .task .box:hover { border-color: var(--accent); transform: scale(1.1); }
+.note-body .task .box:active { transform: scale(0.9); }
+.note-body .task .box::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 5.6px;
+  height: 2.8px;
+  border-left: 1.5px solid var(--on-accent, #fff);
+  border-bottom: 1.5px solid var(--on-accent, #fff);
+  transform: rotate(-45deg) scale(0);
+  transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.note-body .task.done .box { border-color: var(--accent); background: var(--accent); }
+.note-body .task.done .box::before { transform: rotate(-45deg) scale(1); }
+
+.note-body .task .txt {
+  position: relative;
+  transition: opacity 0.32s ease, color 0.32s ease;
+}
+.note-body .task .txt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  width: 0;
+  background: currentColor;
+  opacity: 0.5;
+  pointer-events: none;
+  transition: width 0.38s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.note-body .task.done .txt::after { width: 100%; }
+.note-body .task.done .txt { opacity: 0.42; }
+
+/* ---------- панель форматирования ---------- */
+
+.fmt-bar {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--menu-bg);
+  box-shadow:
+    0 14px 34px var(--shadow-menu),
+    inset 0 1px 0 var(--edge-hi-strong);
+  opacity: 0;
+  transform: translateY(5px) scale(0.94);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fmt-bar.on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.fmt-btn {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s, transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fmt-btn:hover { background: var(--menu-hover); color: var(--text); transform: translateY(-1px); }
+.fmt-btn:active { transform: scale(0.9); }
+.fmt-btn .glyph { font-size: 15px; line-height: 1; }
+.fmt-btn .g-b { font-weight: 750; }
+.fmt-btn .g-i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 16px; }
+.fmt-btn .icon { width: 15px; height: 15px; }
+.fmt-btn .tick { opacity: 0; transition: opacity 0.18s ease; }
+.fmt-btn:hover .tick { opacity: 1; }
+.fmt-link {
+  display: none;
+  width: 186px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 13px var(--font);
+  outline: none;
+  padding: 0 8px;
+}
+.fmt-bar.link .fmt-btn { display: none; }
+.fmt-bar.link .fmt-link { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
