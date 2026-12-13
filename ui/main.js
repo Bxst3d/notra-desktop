@@ -15,7 +15,7 @@ let tgNotes = [];
 let tgConnected = false;
 let tgViewId = null;
 let tgLoading = false; // first sync still on its way and nothing cached to show
-let settings = { theme: 'dark', lang: 'system', confirm_close: true, autostart: false, proxy: '' };
+let settings = { theme: 'dark', confirm_close: true, autostart: false, proxy: '' };
 let settingsOpen = false; // the settings page is shown in the editor pane
 let appVersion = '';
 let resolveReady;
@@ -696,14 +696,6 @@ async function tgDisconnect() {
 
 const THEME_KEY = 'tasks.theme'; // the effective theme, read before the first paint (index.html)
 
-// язык меняется редко: проще перерисовать список и настройки, чем ловить каждую строку
-function applyLang(pref) {
-  setLang(pref);
-  renderList();
-  if (settingsOpen) renderSettings();
-  else if (currentId) selectNote(currentId);
-}
-
 function applyTheme(pref) {
   const eff =
     pref === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
@@ -756,11 +748,6 @@ function renderSettings() {
   $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
   });
-  const langs = ['system', 'ru', 'en'];
-  $('seg-lang').style.setProperty('--i', String(Math.max(0, langs.indexOf(settings.lang))));
-  $('seg-lang').querySelectorAll('.seg-btn').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.value === settings.lang));
-  });
   $('sw-confirm').setAttribute('aria-checked', String(settings.confirm_close));
   $('sw-autostart').setAttribute('aria-checked', String(settings.autostart));
   $('tg-state').textContent = tgConnected
@@ -776,7 +763,6 @@ async function saveSettings(patch) {
   const next = { ...settings, ...patch };
   settings = next;
   if (patch.theme) applyTheme(next.theme);
-  if (patch.lang) applyLang(next.lang);
   renderSettings();
   try {
     settings = await invoke('set_settings', { s: next });
@@ -840,13 +826,6 @@ window.addEventListener('blur', () => {
   segEl.style.setProperty('--drag', '0px');
   segEl.classList.remove('dragging');
   segDrag = null;
-});
-$('seg-lang').addEventListener('click', (e) => {
-  const b = e.target.closest('.seg-btn');
-  if (!b) return;
-  const items = [...$('seg-lang').querySelectorAll('.seg-btn')];
-  $('seg-lang').style.setProperty('--i', String(items.indexOf(b)));
-  if (b.dataset.value !== settings.lang) saveSettings({ lang: b.dataset.value });
 });
 $('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
 $('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
@@ -1341,7 +1320,6 @@ function __runUitest(mode) {
     /* settings stay at their defaults */
   }
   applyTheme(settings.theme);
-  applyLang(settings.lang);
   // один проход жестов по иконкам при старте; дальше они отзываются на наведение
   document.body.classList.add('boot');
   setTimeout(() => document.body.classList.remove('boot'), 3400);

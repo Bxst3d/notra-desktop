@@ -18,34 +18,51 @@ const OUT = path.join(ROOT, 'docs', 'screenshots');
 const NOTES = [
   {
     id: '1',
-    title: 'Список покупок',
-    body:
-      'молоко\nхлеб\nсыр копчёный\nоливковое масло\n\nзаехать в аптеку за витамином D',
+    title: 'prod is on fire',
+    body: `who deployed at 3am
+
+it was me
+i deployed at 3am
+
+rollback, blame the CDN, go to sleep`,
     created: 1765520000000,
     updated: 1765520000000,
     pinned: true,
   },
   {
     id: '2',
-    title: 'Идеи для notra',
-    body:
-      'горячие клавиши на всё\nбыстрый переход между заметками\nэкспорт в markdown\n\nчто уже сделано:\n— автосохранение при вводе\n— поиск по заголовкам и тексту\n— закрепление отдельной секцией\n— темы «Шоколад» и «Крем»\n\nчто хочется дальше:\n— папки вместо одного списка\n— вложение картинок перетаскиванием\n— экспорт выделенной заметки в файл',
+    title: 'css crimes',
+    body: `centering a div took forty minutes
+flexbox works
+grid works
+my brain does not
+
+notes to self:
+- never touch the layout again
+- the z-index is load-bearing
+- 100vh is a lie on mobile
+
+next up: dark mode nobody asked for`,
     created: 1765490000000,
     updated: 1765510000000,
     pinned: false,
   },
   {
     id: '3',
-    title: 'Созвон в четверг',
-    body: 'перенести на 15:00\nспросить про макет настроек',
+    title: 'standup',
+    body: `yesterday: fought the build
+today: fight the build
+blockers: the build`,
     created: 1765400000000,
     updated: 1765400000000,
     pinned: false,
   },
   {
     id: '4',
-    title: 'Прочитать',
-    body: 'про кернинг в заголовках\nстатью про Mica в Windows 11',
+    title: 'do not touch',
+    body: `works since 2019
+nobody knows why
+leave it alone`,
     created: 1765300000000,
     updated: 1765300000000,
     pinned: false,
@@ -57,11 +74,11 @@ const TG = [
     id: 901,
     date: 1765515000,
     text:
-      'Скинь потом ссылку на https://tauri.app/start/ — хочу посмотреть, как они собирают инсталлятор',
+      'the client wants blockchain in a todo app. i am going to https://tauri.app/start/ and pretending i did not read that',
     media: false,
     hidden: false,
   },
-  { id: 902, date: 1765500000, text: 'не забудь про встречу', media: false, hidden: false },
+  { id: 902, date: 1765500000, text: 'deploy is green, nobody knows why', media: false, hidden: false },
 ];
 
 function stub(theme) {
@@ -121,7 +138,7 @@ function stub(theme) {
         onCloseRequested: async () => () => {},
       }),
     },
-    app: { getVersion: async () => '1.5.0' },
+    app: { getVersion: async () => '1.6.0' },
   };
 }
 

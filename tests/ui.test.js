@@ -17,10 +17,10 @@ const UI = 'file:///' + path.resolve(__dirname, '..', 'ui', 'index.html').replac
 function stub() {
   const S = (window.__state = {
     notes: [
-      { id: '1', title: 'Покупки', body: 'молоко, хлеб', created: 1765500000000, updated: 1765500000000, pinned: false },
-      { id: '2', title: 'Идеи', body: 'переписать поиск', created: 1765490000000, updated: 1765490000000, pinned: false },
+      { id: '1', title: 'Groceries', body: 'milk, bread', created: 1765500000000, updated: 1765500000000, pinned: false },
+      { id: '2', title: 'Ideas', body: 'rewrite the search', created: 1765490000000, updated: 1765490000000, pinned: false },
     ],
-    settings: { theme: 'dark', lang: 'ru', confirm_close: true, autostart: false, proxy: '' },
+    settings: { theme: 'dark', confirm_close: true, autostart: false, proxy: '' },
     calls: [],
     seq: 2,
   });
@@ -114,19 +114,19 @@ async function withPage(browser, fn) {
     const count = await p.locator('.note-item').count();
     const selected = await p.locator('.note-item.selected').count();
     const title = await p.inputValue('#note-title');
-    check('список: две заметки, первая открыта', count === 2 && selected === 1 && title === 'Покупки', { count, selected, title });
+    check('список: две заметки, первая открыта', count === 2 && selected === 1 && title === 'Groceries', { count, selected, title });
     check('старт без ошибок в консоли', errors.length === 0, errors.join(' | '));
   });
 
   await withPage(browser, async (p) => {
-    await p.fill('#search', 'Идеи');
+    await p.fill('#search', 'Ideas');
     await p.waitForTimeout(120);
     const filtered = await p.locator('.note-item').count();
     const first = await p.locator('.note-item .n-title').first().textContent();
     await p.fill('#search', '');
     await p.waitForTimeout(120);
     const back = await p.locator('.note-item').count();
-    check('поиск фильтрует и очищается', filtered === 1 && first === 'Идеи' && back === 2, { filtered, first, back });
+    check('поиск фильтрует и очищается', filtered === 1 && first === 'Ideas' && back === 2, { filtered, first, back });
   });
 
   await withPage(browser, async (p) => {
@@ -143,7 +143,7 @@ async function withPage(browser, fn) {
     await p.waitForTimeout(150);
     const section = await p.locator('.list-section').first().textContent().catch(() => '');
     const pinned = await p.evaluate(() => window.__state.notes.find((n) => n.id === '1').pinned);
-    check('закреп уводит заметку в раздел «Закреплённые»', pinned === true && section === 'Закреплённые', { pinned, section });
+    check('закреп уводит заметку в раздел Pinned', pinned === true && section === 'Pinned', { pinned, section });
   });
 
   await withPage(browser, async (p) => {
@@ -174,7 +174,7 @@ async function withPage(browser, fn) {
     check(
       'меню по правому клику: четыре строки без подсказок клавиш',
       labels.length === 4 && hints === 0 && inside &&
-        labels.join('|') === 'Создать|Вставить из буфера|Подключить Telegram|Настройки',
+        labels.join('|') === 'New note|Paste from clipboard|Connect Telegram|Settings',
       { labels, hints, inside }
     );
   });
@@ -208,32 +208,6 @@ async function withPage(browser, fn) {
     await p.waitForTimeout(150);
     const closed = await p.evaluate(() => document.getElementById('settings').hidden);
     check('Escape закрывает настройки', closed === true, { closed });
-  });
-
-  await withPage(browser, async (p) => {
-    await p.click('#btn-settings');
-    await p.click('#seg-lang .seg-btn[data-value="en"]');
-    await p.waitForTimeout(300);
-    const heading = await p.textContent('.settings-title');
-    const theme = await p.textContent('#seg-theme .seg-btn[data-value="dark"]');
-    const proxy = await p.textContent('[data-i18n="set.proxy"]');
-    const stored = await p.evaluate(() => window.__state.settings.lang);
-    check(
-      'переключение на английский переводит настройки',
-      heading === 'Settings' && theme === 'Chocolate' && proxy === 'Proxy' && stored === 'en',
-      { heading, theme, proxy, stored }
-    );
-
-    await p.keyboard.press('Escape');
-    await p.waitForTimeout(150);
-    await p.click('#pane-list', { button: 'right', position: { x: 100, y: 400 } });
-    await p.waitForSelector('.ctx-menu');
-    const labels = await p.locator('.ctx-item').allTextContents();
-    check(
-      'меню после переключения тоже английское',
-      labels.join('|') === 'New note|Paste from clipboard|Connect Telegram|Settings',
-      { labels }
-    );
   });
 
   await withPage(browser, async (p) => {

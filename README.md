@@ -1,120 +1,120 @@
 # notra
 
+**English** · [По-русски](README.ru.md)
+
 <p align="center">
-  <img src="docs/screenshots/main.png" width="760" alt="Главное окно notra">
+  <img src="docs/screenshots/main.png" width="760" alt="Main window of notra">
 </p>
 
-**notra** — заметки для Windows, в которых рядом лежат свои записи и Saved Messages из Telegram. Мысль, отправленная себе в мессенджер, оказывается в том же списке, что и набранная здесь: не нужно помнить, куда что записал. Бэкенд на Rust (Tauri 2), интерфейс на системном WebView2, около 15 МБ, запуск мгновенный. Всё хранится на диске: аккаунтов, облака и аналитики нет.
+**notra** is a notes app for Windows that keeps your own writing and your Telegram Saved Messages in one list. A thought sent to yourself in the messenger ends up next to the ones typed here, so you never have to remember where you put it. The backend is Rust (Tauri 2), the UI runs on the system WebView2, the binary is about 15 MB and starts instantly. Everything stays on disk: no accounts, no cloud, no analytics.
 
-[English](README.en.md)
+## Features
 
-## Возможности
+- Autosave as you type. Unsaved text is written to disk when the app closes, when you switch notes and when the window loses focus.
+- Indent with Tab, Shift+Tab removes the indent. A selection spanning several lines shifts as a whole.
+- Search across titles and text, pinned notes in their own section.
+- Telegram: Saved Messages show up in the list with a short title; the full text opens in the editor. Links, including ones embedded in words, open in the browser. A message can be hidden from the list and stays in Telegram. While a sync is running, the list already shows the cached messages.
+- Themes "Chocolate" (dark) and "Cream" (light), or follow the system.
+- Settings: theme, interface language, confirmation on close, start with Windows, proxy for Telegram.
+- Glass context menus and dialogs over Mica.
 
-- Автосохранение при вводе. Несохранённый текст дописывается на диск при закрытии, переключении заметки и потере фокуса окном.
-- Отступы клавишей Tab, Shift+Tab снимает отступ. Выделенный фрагмент из нескольких строк сдвигается целиком.
-- Поиск по заголовкам и тексту, закрепление заметок отдельной секцией.
-- Telegram: сообщения из Saved Messages попадают в список с коротким заголовком, полный текст открывается в редакторе. Ссылки, включая встроенные в слова, открываются в браузере. Сообщение можно скрыть из списка, в Telegram оно остаётся. Пока идёт синхронизация, список уже показывает кэш.
-- Темы «Шоколад» (тёмная) и «Крем» (светлая), либо как в системе.
-- Язык интерфейса: русский или английский, по умолчанию как в Windows.
-- Настройки: тема, подтверждение при закрытии, запуск вместе с Windows, прокси для Telegram.
-- Стеклянные контекстные меню и диалоги поверх Mica.
-
-## Скриншоты
+## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/light.png" width="330" alt="Светлая тема «Крем»">
+  <img src="docs/screenshots/light.png" width="330" alt="Light theme">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.png" width="330" alt="Настройки">
+  <img src="docs/screenshots/settings.png" width="330" alt="Settings">
 </p>
 <p align="center">
-  <img src="docs/screenshots/telegram.png" width="330" alt="Сообщение из Telegram со ссылкой">
+  <img src="docs/screenshots/telegram.png" width="330" alt="A Telegram message with a link">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/menu.png" width="330" alt="Меню создания по правому клику">
+  <img src="docs/screenshots/menu.png" width="330" alt="Create menu on right click">
 </p>
 <p align="center">
-  <img src="docs/screenshots/dialog.png" width="420" alt="Диалог удаления">
+  <img src="docs/screenshots/dialog.png" width="420" alt="Delete dialog">
 </p>
 
-## Горячие клавиши
+## Shortcuts
 
-| Клавиши | Действие |
+| Keys | Action |
 |---|---|
-| `Ctrl+N` или `Ctrl+T` | Новая заметка |
-| `Ctrl+F` | Перейти к поиску |
-| `Ctrl+,` | Настройки |
-| `Ctrl+W` | Закрыть приложение с сохранением |
-| `Tab` / `Shift+Tab` | Отступ / снять отступ |
-| `↑` / `↓` | Переход по списку заметок |
-| `Esc` | Закрыть меню, диалог или настройки, очистить поиск |
-| `Enter` в диалоге | Подтвердить |
+| `Ctrl+N` or `Ctrl+T` | New note |
+| `Ctrl+F` | Focus the search |
+| `Ctrl+,` | Settings |
+| `Ctrl+W` | Close the app, saving first |
+| `Tab` / `Shift+Tab` | Indent / unindent |
+| `↑` / `↓` | Move through the list |
+| `Esc` | Close a menu, dialog or settings, clear the search |
+| `Enter` in a dialog | Confirm |
 
-## Установка
+The UI is in Russian.
 
-Скачайте установщик `notra_<версия>_x64-setup.exe` из [Releases](../../releases). Установка идёт без прав администратора: ярлык появляется в меню «Пуск», деинсталлятор в «Установка и удаление программ». Установщик сам поставит WebView2 Runtime, если его нет в системе.
+## Install
 
-У установщика нет цифровой подписи, поэтому SmartScreen может показать предупреждение. Нажмите «Подробнее» и «Выполнить в любом случае».
+Download `notra_<version>_x64-setup.exe` from [Releases](../../releases). The setup needs no administrator rights: it adds a Start Menu shortcut and an entry in "Installed apps", and installs the WebView2 Runtime for you if it is missing.
 
-Portable-версия: распакуйте `notra-<версия>-portable.zip` в любое место и запустите `notra.exe`. Данные она так же держит в `%APPDATA%`.
+The setup is not code-signed, so SmartScreen may show a warning. Click "More info" and then "Run anyway".
 
-notra рассчитан на Windows 11 x64: стеклянный фон построен на эффекте Mica. Windows 10 не проверялась.
+Portable: unpack `notra-<version>-portable.zip` anywhere and run `notra.exe`. It keeps its data in `%APPDATA%` as well.
+
+notra targets Windows 11 x64, where the glass background is built on the Mica effect. Windows 10 has not been tested.
 
 ## Telegram
 
-1. Откройте [my.telegram.org](https://my.telegram.org) и создайте приложение в разделе API development tools. Вам выдадут `api_id` и `api_hash`.
-2. В notra кликните по пустому месту в списке и выберите «Подключить Telegram».
-3. Вставьте `api_id` и `api_hash`, затем введите номер телефона, код из Telegram и облачный пароль, если он установлен.
+1. Open [my.telegram.org](https://my.telegram.org) and create an app under API development tools. You get an `api_id` and an `api_hash`.
+2. In notra, click an empty spot in the list and choose "Подключить Telegram".
+3. Paste the `api_id` and `api_hash`, then enter your phone number, the code from Telegram and the cloud password if you have one.
 
-Каждый пользователь подключается со своим `api_id`. В коде приложения ключей нет.
+Every user connects with their own `api_id`. The app ships without any keys.
 
-## Приватность
+## Privacy
 
-Заметки, настройки и кэш сообщений лежат в `%APPDATA%\app.notra.desktop` в виде обычного JSON. Сессия Telegram и ключи API хранятся там же и зашифрованы средствами Windows (DPAPI): прочитать их можно только из-под вашей учётной записи на этом компьютере.
+Notes, settings and the message cache live in `%APPDATA%\app.notra.desktop` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
 
-Приложение обменивается данными только с серверами Telegram во время синхронизации, напрямую или через заданный прокси. Аналитики и облачной синхронизации нет.
+The app talks only to Telegram servers during a sync, directly or through the proxy you set. There is no analytics and no cloud sync.
 
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `notes.json`, `notes.json.bak` | Заметки и копия на одно сохранение назад |
-| `settings.json` | Настройки |
-| `telegram.json` | Кэш сообщений из Saved Messages |
-| `telegram_settings.json` | Прокси, который сработал в прошлый раз |
-| `telegram.session.enc`, `telegram_api.enc` | Сессия и ключи Telegram, зашифрованы DPAPI |
+| `notes.json`, `notes.json.bak` | Notes and a copy one save behind |
+| `settings.json` | Settings |
+| `telegram.json` | Cache of Saved Messages |
+| `telegram_settings.json` | The proxy that worked last time |
+| `telegram.session.enc`, `telegram_api.enc` | Telegram session and keys, encrypted with DPAPI |
 
-Если `notes.json` повреждён, приложение возьмёт копию из `notes.json.bak`, а битый файл сохранит рядом как `notes.corrupt.json`.
+If `notes.json` is damaged, the app falls back to `notes.json.bak` and keeps the damaged file next to it as `notes.corrupt.json`.
 
-## Сборка из исходников
+## Build from source
 
-Нужны Rust stable (MSVC) и WebView2 Runtime.
+You need Rust stable (MSVC) and the WebView2 Runtime.
 
 ```bash
 cd src-tauri
-cargo build --release              # бинарь: target/release/notra.exe
-cargo test --release               # тесты хранилища, шифрования и разбора Telegram
-cargo tauri build --bundles nsis   # установщик, нужен tauri-cli
+cargo build --release              # binary: target/release/notra.exe
+cargo test --release               # store, encryption and Telegram parsing tests
+cargo tauri build --bundles nsis   # installer, needs tauri-cli
 ```
 
-Интерфейс проверяется отдельно, в обычном Chromium: вместо Tauri подставляется заглушка с состоянием, поэтому тесты идут без сборки приложения.
+The interface is tested separately in plain Chromium: a stateful stub stands in for Tauri, so the suite runs without building the app.
 
 ```bash
-node tests/ui.test.js              # 13 проверок: список, поиск, меню, темы, языки, диалоги
+node tests/ui.test.js              # 13 checks: list, search, menu, themes, languages, dialogs
 ```
 
-Нужен `playwright` (`npm i -g playwright && npx playwright install chromium`).
+Requires `playwright` (`npm i -g playwright && npx playwright install chromium`).
 
-`tauri-cli` ставится командой `cargo install tauri-cli --version "^2" --locked`. Иконка перегенерируется утилитой без зависимостей:
+Install the CLI with `cargo install tauri-cli --version "^2" --locked`. The app icon is regenerated by a dependency-free tool:
 
 ```bash
 cargo run --manifest-path tools/icongen/Cargo.toml -- src-tauri/icons
 ```
 
-## Технологии
+## Tech
 
-- [Tauri 2](https://v2.tauri.app/): окно, IPC, хранение. Плагины clipboard-manager и opener.
-- [grammers](https://github.com/Lonami/grammers) для MTProto.
-- Vanilla HTML/CSS/JS, без сборщиков и npm-зависимостей.
-- Шрифты: [Golos Text](https://fonts.google.com/specimen/Golos+Text) для интерфейса и [Fraunces](https://fonts.google.com/specimen/Fraunces) для логотипа, оба SIL OFL (`ui/fonts/OFL.txt`, `ui/fonts/OFL-fraunces.txt`). Логотип в подвале настроек — контуры, вынутые из Fraunces, а не текст.
-- Иконка приложения — собственный PNG/ICO-энкодер на std (`tools/icongen`).
+- [Tauri 2](https://v2.tauri.app/): window, IPC, storage. Plugins clipboard-manager and opener.
+- [grammers](https://github.com/Lonami/grammers) for MTProto.
+- Vanilla HTML/CSS/JS, no bundler and no npm dependencies.
+- [Golos Text](https://fonts.google.com/specimen/Golos+Text) font (SIL OFL). The app icon comes from a PNG/ICO encoder written on std (`tools/icongen`).
 
-## Лицензия
+## License
 
-[MIT](LICENSE). Шрифт Golos Text — [SIL OFL](ui/fonts/OFL.txt).
+[MIT](LICENSE). The Golos Text font is [SIL OFL](ui/fonts/OFL.txt).

@@ -222,13 +222,8 @@ const I18N = {
   },
 };
 
-const LANG_KEY = 'notra.lang';
-let LANG = 'ru';
-
-function resolveLang(pref) {
-  if (pref === 'ru' || pref === 'en') return pref;
-  return (navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
-}
+// Интерфейс пока только английский: русский словарь оставлен на будущее, но не включается.
+let LANG = 'en';
 
 function t(key, vars) {
   const dict = I18N[LANG] || I18N.ru;
@@ -257,15 +252,11 @@ function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
 }
 
-function setLang(pref) {
-  LANG = resolveLang(pref);
+function setLang(code) {
+  LANG = code === 'ru' ? 'ru' : 'en';
   document.documentElement.lang = LANG;
-  try {
-    localStorage.setItem(LANG_KEY, LANG);
-  } catch (_) {}
   applyStatic();
 }
 
-// до загрузки настроек язык берём из localStorage или из системы, чтобы не мигало
-setLang(localStorage.getItem(LANG_KEY) || 'system');
+setLang(LANG);
 document.addEventListener('DOMContentLoaded', applyStatic);
