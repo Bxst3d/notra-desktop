@@ -29,14 +29,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Tasks ${{ github.ref_name }}
+          releaseName: notra ${{ github.ref_name }}
           releaseBody: "Assets: установщик для Windows и portable-версия. Требуется Windows 10/11 x64."
           releaseDraft: true
           args: --bundles nsis
           uploadUpdaterJson: false
       - name: Portable
-        run: Compress-Archive -Path src-tauri/target/release/tasks.exe -DestinationPath "Tasks-${{ steps.build.outputs.appVersion }}-portable.zip"
+        run: Compress-Archive -Path src-tauri/target/release/notra.exe -DestinationPath "notra-${{ steps.build.outputs.appVersion }}-portable.zip"
       - name: Attach the portable build
-        run: gh release upload "${{ github.ref_name }}" "Tasks-${{ steps.build.outputs.appVersion }}-portable.zip"
+        run: gh release upload "${{ github.ref_name }}" "notra-${{ steps.build.outputs.appVersion }}-portable.zip"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

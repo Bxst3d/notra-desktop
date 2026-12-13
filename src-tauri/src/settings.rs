@@ -31,7 +31,7 @@ impl Default for Settings {
 }
 
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const RUN_VALUE: &str = "Tasks";
+const RUN_VALUE: &str = "notra";
 
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static CURRENT: OnceLock<Mutex<Settings>> = OnceLock::new();

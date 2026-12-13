@@ -1,10 +1,10 @@
-# Tasks
+# notra
 
 <p align="center">
-  <img src="docs/screenshots/main.png" width="760" alt="Main window of Tasks">
+  <img src="docs/screenshots/main.png" width="760" alt="Main window of notra">
 </p>
 
-**Tasks** is a notes app for Windows in the spirit of Apple Notes. The backend is Rust (Tauri 2), the UI runs on the system WebView2. The binary is about 15 MB and starts instantly. Messages from Telegram (Saved Messages) appear as a separate section of the list.
+**notra** is a notes app for Windows in the spirit of Apple Notes. The backend is Rust (Tauri 2), the UI runs on the system WebView2. The binary is about 15 MB and starts instantly. Messages from Telegram (Saved Messages) appear as a separate section of the list.
 
 [По-русски](README.md)
 
@@ -51,25 +51,25 @@ The UI is in Russian.
 
 ## Install
 
-Download `Tasks_<version>_x64-setup.exe` from [Releases](../../releases). The setup needs no administrator rights: it adds a Start Menu shortcut and an entry in "Installed apps", and installs the WebView2 Runtime for you if it is missing.
+Download `notra_<version>_x64-setup.exe` from [Releases](../../releases). The setup needs no administrator rights: it adds a Start Menu shortcut and an entry in "Installed apps", and installs the WebView2 Runtime for you if it is missing.
 
 The setup is not code-signed, so SmartScreen may show a warning. Click "More info" and then "Run anyway".
 
-Portable: unpack `Tasks-<version>-portable.zip` anywhere and run `tasks.exe`. It keeps its data in `%APPDATA%` as well.
+Portable: unpack `notra-<version>-portable.zip` anywhere and run `notra.exe`. It keeps its data in `%APPDATA%` as well.
 
-Tasks targets Windows 11 x64, where the glass background is built on the Mica effect. Windows 10 has not been tested.
+notra targets Windows 11 x64, where the glass background is built on the Mica effect. Windows 10 has not been tested.
 
 ## Telegram
 
 1. Open [my.telegram.org](https://my.telegram.org) and create an app under API development tools. You get an `api_id` and an `api_hash`.
-2. In Tasks, click an empty spot in the list and choose "Подключить Telegram".
+2. In notra, click an empty spot in the list and choose "Подключить Telegram".
 3. Paste the `api_id` and `api_hash`, then enter your phone number, the code from Telegram and the cloud password if you have one.
 
 Every user connects with their own `api_id`. The app ships without any keys.
 
 ## Privacy
 
-Notes, settings and the message cache live in `%APPDATA%\com.Bxst3d.tasks` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
+Notes, settings and the message cache live in `%APPDATA%\com.Bxst3d.notra` as plain JSON. The Telegram session and API keys are stored in the same folder and encrypted with Windows DPAPI: they can only be read from your Windows account on this computer.
 
 The app talks only to Telegram servers during a sync, directly or through the proxy you set. There is no analytics and no cloud sync.
 
@@ -89,7 +89,7 @@ You need Rust stable (MSVC) and the WebView2 Runtime.
 
 ```bash
 cd src-tauri
-cargo build --release              # binary: target/release/tasks.exe
+cargo build --release              # binary: target/release/notra.exe
 cargo test --release               # storage and encryption tests
 cargo tauri build --bundles nsis   # installer, needs tauri-cli
 ```

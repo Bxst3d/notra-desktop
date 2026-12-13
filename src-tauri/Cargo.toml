@@ -1,8 +1,8 @@
 [package]
-name = "tasks"
+name = "notra"
 version = "1.5.0"
 edition = "2021"
-description = "Chocolate-glass notes app in the Apple Notes spirit"
+description = "notra — notes and Telegram Saved Messages in one window"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

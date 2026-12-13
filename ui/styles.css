@@ -7,6 +7,14 @@
   font-display: swap;
 }
 
+/* wordmark only: the logotype is a fat serif, the interface stays sans */
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces-latin.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: block;
+}
+
 /* Every color that differs between themes is a token here; the light theme only overrides tokens. */
 :root {
   color-scheme: dark;
@@ -288,6 +296,12 @@ main {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+.pane-head #list-title {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.015em;
 }
 .pane-head .count { font-size: 12px; font-weight: 500; color: var(--text-3); }
 

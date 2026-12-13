@@ -165,7 +165,7 @@ fn main() {
             {
                 Ok(lock) => lock,
                 Err(e) => {
-                    eprintln!("Tasks: data folder is unavailable or already in use ({e})");
+                    eprintln!("notra: data folder is unavailable or already in use ({e})");
                     std::process::exit(1);
                 }
             };

@@ -765,7 +765,7 @@ function renderSettings() {
       ? plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений') + ' из кэша, нет связи'
       : 'Не подключено';
   $('tg-off').hidden = !(tgConnected || tgNotes.length);
-  $('about').textContent = 'Tasks ' + appVersion;
+  $('about').textContent = 'notra ' + appVersion;
 }
 
 async function saveSettings(patch) {
