@@ -21,14 +21,14 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/light.png" width="420" alt="Light theme">
+  <img src="docs/screenshots/light.png" width="330" alt="Light theme">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.png" width="420" alt="Settings">
+  <img src="docs/screenshots/settings.png" width="330" alt="Settings">
 </p>
 <p align="center">
-  <img src="docs/screenshots/telegram.png" width="420" alt="A Telegram message with a link">
+  <img src="docs/screenshots/telegram.png" width="330" alt="A Telegram message with a link">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/menu.png" width="420" alt="Create menu on right click">
+  <img src="docs/screenshots/menu.png" width="330" alt="Create menu on right click">
 </p>
 <p align="center">
   <img src="docs/screenshots/dialog.png" width="420" alt="Delete dialog">

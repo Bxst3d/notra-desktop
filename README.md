@@ -21,14 +21,14 @@
 ## Скриншоты
 
 <p align="center">
-  <img src="docs/screenshots/light.png" width="420" alt="Светлая тема «Крем»">
+  <img src="docs/screenshots/light.png" width="330" alt="Светлая тема «Крем»">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.png" width="420" alt="Настройки">
+  <img src="docs/screenshots/settings.png" width="330" alt="Настройки">
 </p>
 <p align="center">
-  <img src="docs/screenshots/telegram.png" width="420" alt="Сообщение из Telegram со ссылкой">
+  <img src="docs/screenshots/telegram.png" width="330" alt="Сообщение из Telegram со ссылкой">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/menu.png" width="420" alt="Меню создания по правому клику">
+  <img src="docs/screenshots/menu.png" width="330" alt="Меню создания по правому клику">
 </p>
 <p align="center">
   <img src="docs/screenshots/dialog.png" width="420" alt="Диалог удаления">
