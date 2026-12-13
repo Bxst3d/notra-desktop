@@ -1003,19 +1003,21 @@ main {
   position: relative;
   flex: 0 1 auto;   /* ширина по тексту, иначе зачёркивание уезжает до края колонки */
   min-width: 0;
-  transition: opacity 0.32s ease, color 0.32s ease;
+  /* текст гаснет чуть позже штриха, чтобы сначала читалось движение ручки */
+  transition: opacity 0.3s ease 0.1s, color 0.3s ease 0.1s;
 }
 .note-body .task .txt::after {
   content: '';
   position: absolute;
   left: 0;
-  top: calc(50% - 0.5px);
-  height: 1px;
-  width: 0;
+  top: calc(50% - 2px);
+  height: 4px;
+  width: 0%;
+  border-radius: 2px;          /* скруглённые концы, как у штриха ручкой */
   background: currentColor;
-  opacity: 0.5;
+  opacity: 0.8;
   pointer-events: none;
-  transition: width 0.38s cubic-bezier(0.2, 0.7, 0.3, 1);
+  transition: width 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
 }
 .note-body .task.done .txt::after { width: 100%; }
 .note-body .task.done .txt { opacity: 0.45; }
