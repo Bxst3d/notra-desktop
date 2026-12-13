@@ -305,6 +305,39 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // Enter внутри задачи: появляется новая задача ниже, набор идёт в неё
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(200);
+    await p.click('#note-body .task .txt');
+    await p.keyboard.press('End');
+    await p.keyboard.press('Enter');
+    await p.keyboard.type('вторая строка');
+    await p.waitForTimeout(250);
+    const res = await p.evaluate(() => {
+      const tasks = [...document.querySelectorAll('#note-body .task')];
+      return {
+        count: tasks.length,
+        texts: tasks.map((t) => (t.querySelector('.txt') || {}).textContent || ''),
+      };
+    });
+    check(
+      'Enter в задаче создаёт новую задачу, а не второй кусок строки',
+      res.count === 2 && res.texts[1] === 'вторая строка',
+      res
+    );
+  });
+
+  await withPage(browser, async (p) => {
     // подчёркивание и курсив: та же механика, что у жирности
     await p.evaluate(() => {
       const el = document.getElementById('note-body');
@@ -350,23 +383,21 @@ async function withPage(browser, fn) {
       const task = document.querySelector('#note-body .task');
       const txt = task.querySelector('.txt');
       const after = getComputedStyle(txt, '::after');
-      const path = task.querySelector('.box svg path');
+      const box = task.querySelector('.box');
       return {
         done: task.classList.contains('done'),
         width: after.width,
         opacity: getComputedStyle(txt).opacity,
-        hasCheck: !!path,
-        dash: path ? getComputedStyle(path).strokeDashoffset : null,
-        shadow: getComputedStyle(task.querySelector('.box')).boxShadow,
+        fill: getComputedStyle(box, '::after').transform,
+        shadow: getComputedStyle(box).boxShadow,
       };
     });
     check(
-      'задача создаётся, галочка дорисовывается, текст зачёркивается',
+      'задача создаётся, кружок заливается, текст зачёркивается',
       made &&
         done.done &&
         parseFloat(done.width) > 20 &&
-        done.hasCheck &&
-        done.dash === '0px' &&
+        done.fill === 'matrix(1, 0, 0, 1, 0, 0)' &&   // заливка поднялась на всю высоту
         done.shadow === 'none',   // тень обрезалась краем редактора и выглядела как кривой круг
       { made, done }
     );

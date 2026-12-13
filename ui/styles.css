@@ -978,31 +978,27 @@ main {
   background-color: var(--accent-ghost, rgba(255, 255, 255, 0.06));
 }
 .note-body .task .box:active { background-color: var(--accent-faint, rgba(255, 255, 255, 0.12)); }
-.note-body .task .box svg {
+/* заливка снизу вверх: прямоугольник поднимается внутри кружка и обрезается им */
+.note-body .task .box { overflow: hidden; }
+.note-body .task .box::after {
+  content: '';
   position: absolute;
-  inset: 0;
-  width: 100%;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: 100%;
-  padding: 3px;
-  box-sizing: border-box;
+  background: var(--accent);
+  transform: translateY(101%);
+  transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
-.note-body .task .box path {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 12;
-  stroke-dashoffset: 12;
-  transition: stroke-dashoffset 0.26s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-.note-body .task.done .box { border-color: var(--accent); background: var(--accent); }
-.note-body .task.done .box path { stroke-dashoffset: 0; }
+.note-body .task.done .box { border-color: var(--accent); }
+.note-body .task.done .box::after { transform: translateY(0); }
 
 .note-body .task .txt {
   position: relative;
   flex: 0 1 auto;   /* ширина по тексту, иначе зачёркивание уезжает до края колонки */
-  min-width: 0;
+  min-width: 2px;
+  min-height: 1.2em;
   /* текст гаснет чуть позже штриха, чтобы сначала читалось движение ручки */
   transition: opacity 0.3s ease 0.1s, color 0.3s ease 0.1s;
 }
@@ -1011,11 +1007,10 @@ main {
   position: absolute;
   left: 0;
   top: calc(50% - 1px);
-  height: 4px;
+  height: 2px;
   width: 0%;
-  border-radius: 2px;          /* скруглённые концы, как у штриха ручкой */
-  background: currentColor;
-  opacity: 0.8;
+  border-radius: 1px;          /* скруглённые концы, как у штриха ручкой */
+  background: currentColor;    /* тот же цвет и та же прозрачность, что у текста */
   pointer-events: none;
   transition: width 0.42s cubic-bezier(0.25, 0.8, 0.35, 1);
 }

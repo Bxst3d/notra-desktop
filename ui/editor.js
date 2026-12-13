@@ -16,11 +16,9 @@ const Editor = (() => {
     else task.setAttribute('contenteditable', 'false');
   }
 
-  // галочка дорисовывается после чистки: svg не входит в белый список и не может прийти извне
-  function ensureChecks(root) {
-    for (const box of root.querySelectorAll('.box')) {
-      if (!box.querySelector('svg')) box.innerHTML = CHECK_SVG;
-    }
+  // состояние задач восстанавливается после чистки: в файле class переживает сохранение
+  function syncTasks(root) {
+    for (const box of root.querySelectorAll('.box')) box.innerHTML = '';
     for (const task of root.querySelectorAll('.task')) {
       setTaskEditable(task, !task.classList.contains('done'));
     }
@@ -81,7 +79,7 @@ const Editor = (() => {
     }
     const box = document.createElement('div');
     box.innerHTML = sanitize(stored);
-    ensureChecks(box);
+    syncTasks(box);
     return box.innerHTML;
   }
 
@@ -90,7 +88,7 @@ const Editor = (() => {
     if (!/<[a-z][\s\S]*>/i.test(html)) return html;
     const box = document.createElement('div');
     box.innerHTML = html;
-    return box.innerText.replace(/\u00a0/g, ' ');
+    return box.innerText.replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
   }
 
   const bubble = () => document.getElementById('fmt-bar');
@@ -210,7 +208,6 @@ const Editor = (() => {
       const box = document.createElement('span');
       box.className = 'box';
       box.setAttribute('contenteditable', 'false');
-      box.innerHTML = CHECK_SVG;
       block.classList.add('task');
       block.appendChild(box);
       block.appendChild(txt);
@@ -243,6 +240,20 @@ const Editor = (() => {
     el.addEventListener('input', onChange);
 
     el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        // у contenteditable цель события — сам редактор, поэтому ищем по каретке
+        const sel = window.getSelection();
+        const node = sel && sel.anchorNode;
+        const host = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+        const txt = host ? host.closest('.txt') : null;
+        const task = txt ? txt.closest('.task') : null;
+        if (task) {
+          e.preventDefault();
+          if (e.shiftKey) insertLineBreak(txt);
+          else splitTask(task, txt);
+          return;
+        }
+      }
       if (e.key === 'Tab') {
         e.preventDefault();
         insertTextAtCaret('\t');
@@ -327,6 +338,55 @@ const Editor = (() => {
     });
   }
 
+  // Enter в задаче: хвост текста уезжает в новую задачу под текущей
+  function splitTask(task, txt) {
+    const sel = window.getSelection();
+    const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const frag = document.createDocumentFragment();
+    if (range && txt.contains(range.startContainer)) {
+      const tail = document.createRange();
+      tail.setStart(range.startContainer, range.startOffset);
+      tail.setEndAfter(txt.lastChild || txt);
+      frag.appendChild(tail.extractContents());
+    }
+    const next = document.createElement('div');
+    next.className = 'task';
+    const box = document.createElement('span');
+    box.className = 'box';
+    box.setAttribute('contenteditable', 'false');
+    const nt = document.createElement('span');
+    nt.className = 'txt';
+    nt.appendChild(frag);
+    // пустой инлайн не держит каретку: браузер уводит набор в родителя
+    if (!nt.firstChild) nt.appendChild(document.createTextNode('\u200b'));
+    next.appendChild(box);
+    next.appendChild(nt);
+    task.after(next);
+    const caret = document.createRange();
+    const anchor = nt.firstChild || nt;
+    if (anchor.nodeType === 3) caret.setStart(anchor, 0);
+    else caret.selectNodeContents(nt);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+    task.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function insertLineBreak(txt) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const br = document.createElement('br');
+    range.insertNode(br);
+    const after = document.createRange();
+    after.setStartAfter(br);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    txt.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   function openLinkField() {
     const bar = bubble();
     if (!bar.classList.contains('on')) return;
@@ -336,5 +396,5 @@ const Editor = (() => {
     setTimeout(() => field.focus(), 0);
   }
 
-  return { toHtml, plain, read: (el) => sanitize(el.innerHTML), bind, sanitize };
+  return { toHtml, plain, read: (el) => sanitize(el.innerHTML).replace(/\u200b/g, ''), bind, sanitize };
 })();
