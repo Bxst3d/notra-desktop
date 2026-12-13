@@ -3,7 +3,7 @@
 **English** · [По-русски](README.ru.md)
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" width="760" alt="notra: typing, search, a Telegram message in the same window">
+  <img src="docs/screenshots/demo.gif" width="760" alt="notra: typing a note, the create menu, search, a Telegram message in the same window">
 </p>
 
 **notra** is a notes app for Windows that keeps your own writing and your Telegram Saved Messages in one list. A thought sent to yourself in the messenger ends up next to the ones typed here, so you never have to remember where you put it. The backend is Rust (Tauri 2), the UI runs on the system WebView2, the binary is about 15 MB and starts instantly. Everything stays on disk: no accounts, no cloud, no analytics.
