@@ -445,12 +445,6 @@ function showMenu(x, y, items) {
       l.textContent = it.label;
       b.appendChild(l);
     }
-    if (it.kbd) {
-      const k = document.createElement('span');
-      k.className = 'ctx-kbd';
-      k.textContent = it.kbd;
-      b.appendChild(k);
-    }
     b.addEventListener('click', () => {
       closeMenu();
       it.action();
@@ -484,11 +478,11 @@ document.addEventListener('contextmenu', (e) => {
   if (field) {
     const noSel = field.selectionStart === field.selectionEnd;
     showMenu(e.clientX, e.clientY, [
-      { label: 'Вырезать', kbd: 'Ctrl+X', disabled: noSel, action: () => document.execCommand('cut') },
-      { label: 'Копировать', kbd: 'Ctrl+C', disabled: noSel, action: () => document.execCommand('copy') },
-      { label: 'Вставить', kbd: 'Ctrl+V', action: () => pasteInto(field) },
+      { label: 'Вырезать', disabled: noSel, action: () => document.execCommand('cut') },
+      { label: 'Копировать', disabled: noSel, action: () => document.execCommand('copy') },
+      { label: 'Вставить', action: () => pasteInto(field) },
       { sep: true },
-      { label: 'Выделить всё', kbd: 'Ctrl+A', action: () => field.select() },
+      { label: 'Выделить всё', action: () => field.select() },
     ]);
   } else if (item && item.classList.contains('tg')) {
     const id = Number(item.dataset.tgId);
@@ -528,11 +522,10 @@ document.addEventListener('contextmenu', (e) => {
 function showCreatePill(x, y) {
   // три строки: создать, вставить, обновить Telegram. Отключение живёт в настройках
   const items = [
-    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], kbd: 'Ctrl+N', action: () => newNote() },
+    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
     {
       label: 'Вставить из буфера',
       ico: ['M9 3h6v3H9z', 'M7 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1'],
-      kbd: 'Ctrl+V',
       action: () => pasteAsNote(),
     },
   ];
@@ -550,7 +543,6 @@ function showCreatePill(x, y) {
       'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
       'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     ],
-    kbd: 'Ctrl+,',
     icoClass: 'gear',
     action: () => openSettings(),
   });
@@ -765,7 +757,7 @@ function renderSettings() {
       ? plural(tgNotes.length, 'сообщение', 'сообщения', 'сообщений') + ' из кэша, нет связи'
       : 'Не подключено';
   $('tg-off').hidden = !(tgConnected || tgNotes.length);
-  $('about').textContent = 'notra ' + appVersion;
+  $('app-version').textContent = appVersion;
 }
 
 async function saveSettings(patch) {
