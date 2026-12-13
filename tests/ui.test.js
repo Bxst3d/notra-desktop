@@ -305,6 +305,28 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // пустая заметка: текст лежит прямо в редакторе, без блока — задача всё равно должна встать
+    await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML = '';
+    });
+    await p.click('#note-body');
+    await p.keyboard.type('пустая заметка');
+    await p.waitForTimeout(150);
+    await p.keyboard.press('Control+a');
+    await p.waitForTimeout(200);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(250);
+    const res = await p.evaluate(() => {
+      const task = document.querySelector('#note-body .task');
+      return {
+        count: document.querySelectorAll('#note-body .task').length,
+        text: task ? (task.querySelector('.txt') || {}).textContent : null,
+      };
+    });
+    check('задача ставится и в пустой заметке, где текст без блока', res.count === 1 && res.text === 'пустая заметка', res);
+  });
+
+  await withPage(browser, async (p) => {
     // Enter внутри задачи: появляется новая задача ниже, набор идёт в неё
     await p.evaluate(() => {
       const el = document.getElementById('note-body');

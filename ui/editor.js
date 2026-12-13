@@ -206,15 +206,22 @@ const Editor = (() => {
     sel.addRange(range);
   }
 
-  function wrapTask() {
+  function wrapTask(el) {
     restoreSelection();
     const sel = window.getSelection();
     if (!sel.rangeCount) return;
     let block = sel.getRangeAt(0).startContainer;
-    while (block && block !== document && !(block.nodeType === 1 && block.tagName === 'DIV' && block.parentElement && block.parentElement.id === 'note-body')) {
+    while (block && block !== el && !(block.nodeType === 1 && block.tagName === 'DIV' && block.parentElement === el)) {
       block = block.parentNode;
     }
-    if (!block || block.nodeType !== 1) return;
+    if (!block || block === el) {
+      // в пустой заметке текст лежит прямо в редакторе, без блока: оборачиваем
+      const div = document.createElement('div');
+      while (el.firstChild) div.appendChild(el.firstChild);
+      el.appendChild(div);
+      block = div;
+    }
+    if (block.nodeType !== 1) return;
     if (block.classList.contains('task')) {
       block.classList.remove('task');
       block.querySelector('.box')?.remove();
@@ -343,7 +350,7 @@ const Editor = (() => {
     bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'strong'); showBar(el); });
     bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'em'); showBar(el); });
     bar.querySelector('[data-cmd="underline"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'u'); showBar(el); });
-    bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); hideBar(); });
+    bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(el); hideBar(); });
 
     const linkBtn = bar.querySelector('[data-cmd="link"]');
     const field = bar.querySelector('#fmt-link');
