@@ -851,64 +851,65 @@ main {
 .tg-mark { transform-origin: 12px 12px; }
 .tg-refresh .icon { transform-origin: 12px 12px; }
 
-/* вспышка из приглушённого в полный — главный сигнал референса, читается на 17 px */
+/* Вспышка из приглушённого в полный — главный сигнал референса, читается на 17 px.
+   Гаснет быстрее жеста: вспышка должна опережать движение, а не тянуться за ним. */
 @keyframes ico-lit {
   0% { opacity: 0.45; }
-  18% { opacity: 1; }
+  14% { opacity: 1; }
   100% { opacity: 1; }
 }
-/* закреп: качание вокруг верхней точки */
+/* Закреп: один решительный крен вокруг верхней точки и короткий возврат.
+   Два такта вместо четырёх: на 0.5 s лишние качели читаются как дрожь, а не как жест. */
 @keyframes ico-swing {
   0% { transform: rotate(0deg); }
-  26% { transform: rotate(-11deg); }
-  52% { transform: rotate(7deg); }
-  76% { transform: rotate(-3deg); }
+  36% { transform: rotate(-15deg); }
+  74% { transform: rotate(4deg); }
   100% { transform: rotate(0deg); }
 }
-/* удаление: крышка приподнимается, корпус кренится */
+/* Удаление: крышка вскидывается, корпус кренится и падает обратно с пристуком */
 @keyframes ico-lift {
   0% { transform: translateY(0) rotate(0deg); }
-  32% { transform: translateY(-1.6px) rotate(-6deg); }
-  62% { transform: translateY(0.4px) rotate(2deg); }
+  36% { transform: translateY(-2.4px) rotate(-8deg); }
+  72% { transform: translateY(0.5px) rotate(2.5deg); }
   100% { transform: translateY(0) rotate(0deg); }
 }
-/* обновление: дуга обегает круг */
+/* Обновление: дуга обегает круг */
 @keyframes ico-spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
-/* telegram: самолёт отрывается и садится обратно */
+/* Telegram: самолёт отрывается и садится обратно */
 @keyframes ico-takeoff {
   0% { transform: translate(0, 0) rotate(0deg); }
-  34% { transform: translate(2.5px, -2.5px) rotate(9deg); }
-  64% { transform: translate(1px, -1px) rotate(3deg); }
+  36% { transform: translate(3px, -3px) rotate(11deg); }
+  74% { transform: translate(0.6px, -0.6px) rotate(2deg); }
   100% { transform: translate(0, 0) rotate(0deg); }
 }
-/* поиск: лупа вздрагивает вокруг линзы, размах гаснет к концу */
+/* Поиск: лупа дёргается вокруг линзы и замирает. Один широкий такт и один узкий —
+   ровно столько, сколько успевает прочитаться за те же 0.5 s, что крутятся плюс и шестерёнка. */
 @keyframes ico-shudder {
   0% { transform: translateY(-50%) rotate(0deg); }
-  14% { transform: translateY(-50%) rotate(-10deg); }
-  30% { transform: translateY(-50%) rotate(8deg); }
-  46% { transform: translateY(-50%) rotate(-5.5deg); }
-  62% { transform: translateY(-50%) rotate(3.5deg); }
-  78% { transform: translateY(-50%) rotate(-1.8deg); }
+  30% { transform: translateY(-50%) rotate(-13deg); }
+  66% { transform: translateY(-50%) rotate(7deg); }
+  88% { transform: translateY(-50%) rotate(-2deg); }
   100% { transform: translateY(-50%) rotate(0deg); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* один проход при старте, тайминги сняты с референса */
-  body.boot #btn-pin .icon { animation: ico-lit 0.62s ease-out 1.15s 1 both, ico-swing 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1.15s 1 both; }
-  body.boot #btn-delete .icon { animation: ico-lit 0.62s ease-out 1.8s 1 both, ico-lift 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1.8s 1 both; }
+  /* Один проход при старте, тайминги сняты с референса. Кривая и длительность те же,
+     что у плюса и шестерёнки: 0.5 s, cubic-bezier(0.2, 0.7, 0.3, 1) — быстрый разгон
+     и мягкое торможение. Разные кривые на соседних кнопках и давали ощущение рыхлости. */
+  body.boot #btn-pin .icon { animation: ico-lit 0.5s ease-out 1.15s 1 both, ico-swing 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.15s 1 both; }
+  body.boot #btn-delete .icon { animation: ico-lit 0.5s ease-out 1.8s 1 both, ico-lift 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1.8s 1 both; }
 
   /* дальше жест повторяется по наведению */
-  body:not(.boot) #btn-pin:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-swing 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
-  body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.62s ease-out 1, ico-lift 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
-  .tg-refresh:hover .icon { animation: ico-lit 0.7s ease-out 1, ico-spin 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) 1; }
-  .note-item.tg:hover .tg-mark { animation: ico-lit 0.62s ease-out 1, ico-takeoff 0.62s cubic-bezier(0.34, 1.15, 0.5, 1) 1; }
+  body:not(.boot) #btn-pin:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-swing 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  body:not(.boot) #btn-delete:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-lift 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  .tg-refresh:hover .icon { animation: ico-lit 0.5s ease-out 1, ico-spin 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
+  .note-item.tg:hover .tg-mark { animation: ico-lit 0.5s ease-out 1, ico-takeoff 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
 
-  /* поиск: жест запускается нажатием в поле, длительность чуть больше остальных,
-     чтобы затухание читалось, а не мелькало */
-  .search-wrap .icon.shake { animation: ico-shudder 0.55s cubic-bezier(0.3, 0.9, 0.4, 1) 1; }
+  /* поиск: жест запускается нажатием в поле, скорость и кривая общие с остальными */
+  .search-wrap .icon.shake { animation: ico-shudder 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) 1; }
 
   /* плюс: кнопка приподнимается, иконка проворачивается на пол-оборота —
      на 180° плюс остаётся плюсом, поэтому жест читается как «сделать ещё одну» */
