@@ -8,7 +8,7 @@
     // the theme of the previous run goes on before the first paint; settings.json is checked once the app starts
     try { document.documentElement.dataset.theme = localStorage.getItem('tasks.theme') || 'dark'; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=156">
+  <link rel="stylesheet" href="styles.css?v=157">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
@@ -58,24 +58,6 @@
   <main>
     <aside id="pane-list" class="glass">
       <div class="pane-head">
-        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-          <defs>
-            <linearGradient id="lg-bg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#4a382a"/>
-              <stop offset="1" stop-color="#221a12"/>
-            </linearGradient>
-            <linearGradient id="lg-sheet" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#faf6ee"/>
-              <stop offset="1" stop-color="#efe6d6"/>
-            </linearGradient>
-          </defs>
-          <rect x="0" y="0" width="24" height="24" rx="5.5" fill="url(#lg-bg)"/>
-          <rect x="4.8" y="4.4" width="14.4" height="15.2" rx="2.6" fill="url(#lg-sheet)"/>
-          <rect x="7" y="7" width="4.2" height="1.7" rx="0.85" fill="#c99a5b"/>
-          <rect x="7" y="10.4" width="9" height="1.7" rx="0.85" fill="#8a7258"/>
-          <rect x="7" y="13.8" width="9" height="1.7" rx="0.85" fill="#8a7258"/>
-          <rect x="7" y="17.2" width="6.6" height="1.7" rx="0.85" fill="#8a7258"/>
-        </svg>
         <span id="list-title">Tasks</span>
         <span id="list-count" class="count"></span>
       </div>
