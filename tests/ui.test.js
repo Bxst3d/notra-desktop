@@ -49,6 +49,9 @@ function stub() {
             if (n) Object.assign(n, { title: args.title, body: args.body, updated: Date.now() });
             return n ? copy(n) : null;
           }
+          case 'plugin:opener|open_url':
+            window.__opened = args.url;
+            return null;
           case 'delete_note':
             S.notes = S.notes.filter((x) => x.id !== args.id);
             return null;
@@ -92,6 +95,7 @@ function check(name, pass, detail) {
 
 async function withPage(browser, fn) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  page.setDefaultTimeout(5000);   // сломанное приложение должно падать быстро, а не через 30 секунд
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -327,7 +331,7 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
-    // Enter внутри задачи: появляется новая задача ниже, набор идёт в неё
+    // Enter внутри задачи: круг остаётся за этой строкой, дальше обычный абзац
     await p.evaluate(() => {
       const el = document.getElementById('note-body');
       el.focus();
@@ -343,20 +347,69 @@ async function withPage(browser, fn) {
     await p.click('#note-body .task .txt');
     await p.keyboard.press('End');
     await p.keyboard.press('Enter');
-    await p.keyboard.type('вторая строка');
+    await p.keyboard.type('обычная строка');
     await p.waitForTimeout(250);
     const res = await p.evaluate(() => {
       const tasks = [...document.querySelectorAll('#note-body .task')];
+      const kids = [...document.getElementById('note-body').children];
+      const last = kids[kids.length - 1];
       return {
-        count: tasks.length,
-        texts: tasks.map((t) => (t.querySelector('.txt') || {}).textContent || ''),
+        tasks: tasks.length,
+        taskText: tasks[0] ? tasks[0].querySelector('.txt').textContent : null,
+        lastTag: last ? last.tagName : null,
+        lastTask: last ? last.classList.contains('task') : null,
+        lastText: last ? last.textContent.replace(/\u200b/g, '') : null,
       };
     });
     check(
-      'Enter в задаче создаёт новую задачу, а не второй кусок строки',
-      res.count === 2 && res.texts[1] === 'вторая строка',
+      'Enter закрывает задачу: следующая строка без кружка',
+      res.tasks === 1 &&
+        res.taskText === 'milk, bread' &&
+        res.lastTag === 'DIV' &&
+        res.lastTask === false &&
+        res.lastText === 'обычная строка',
       res
     );
+  });
+
+  await withPage(browser, async (p) => {
+    // две выделенные строки превращаются в две задачи и стоят ровно
+    await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML = '<div>первая</div><div>вторая</div>';
+      const body = document.getElementById('note-body');
+      const r = document.createRange();
+      r.setStart(body.firstChild.firstChild, 0);
+      r.setEnd(body.lastChild.firstChild, body.lastChild.firstChild.length);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(250);
+    const res = await p.evaluate(() => {
+      const tasks = [...document.querySelectorAll('#note-body .task')];
+      const boxes = tasks.map((t) => Math.round(t.querySelector('.box').getBoundingClientRect().left));
+      const texts = tasks.map((t) => Math.round(t.querySelector('.txt').getBoundingClientRect().left));
+      return { count: tasks.length, boxes, texts };
+    });
+    check(
+      'выделение из двух строк даёт две выровненные задачи',
+      res.count === 2 && new Set(res.boxes).size === 1 && new Set(res.texts).size === 1,
+      res
+    );
+  });
+
+  await withPage(browser, async (p) => {
+    // ссылка открывается нажатием, а не только с Ctrl
+    await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML = '<div><a href="https://example.com">ссылка</a></div>';
+    });
+    await p.waitForTimeout(150);
+    await p.click('#note-body a');
+    await p.waitForTimeout(200);
+    const opened = await p.evaluate(() => window.__opened || null);
+    check('ссылка в заметке открывается нажатием', opened === 'https://example.com', { opened });
   });
 
   await withPage(browser, async (p) => {

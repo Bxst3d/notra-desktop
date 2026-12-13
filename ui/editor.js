@@ -206,42 +206,105 @@ const Editor = (() => {
     sel.addRange(range);
   }
 
+  function makeBox() {
+    const box = document.createElement('span');
+    box.className = 'box';
+    box.setAttribute('contenteditable', 'false');
+    return box;
+  }
+
+  function toTask(block) {
+    if (block.classList.contains('task')) return;
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    while (block.firstChild) txt.appendChild(block.firstChild);
+    if (!txt.firstChild) txt.appendChild(document.createTextNode('\u200b'));
+    block.classList.add('task');
+    block.appendChild(makeBox());
+    block.appendChild(txt);
+  }
+
+  function untoTask(block) {
+    if (!block.classList.contains('task')) return;
+    const txt = block.querySelector('.txt');
+    const box = block.querySelector('.box');
+    if (txt) {
+      while (txt.firstChild) block.insertBefore(txt.firstChild, txt);
+      txt.remove();
+    }
+    if (box) box.remove();
+    block.classList.remove('task', 'done', 'multiline');
+    block.removeAttribute('contenteditable');
+    block.normalize();
+  }
+
+  // блоки редактора, которые пересекает выделение
+  function selectedBlocks(el, range) {
+    const blocks = [...el.children].filter((c) => c.nodeType === 1 && c.tagName === 'DIV');
+    const hit = blocks.filter((b) => {
+      try {
+        return range.intersectsNode(b);
+      } catch (_) {
+        return false;
+      }
+    });
+    if (hit.length) return hit;
+    // выделения нет или оно внутри одного блока — берём блок под кареткой
+    let node = range.startContainer;
+    while (node && node !== el && !(node.nodeType === 1 && node.tagName === 'DIV' && node.parentElement === el)) {
+      node = node.parentNode;
+    }
+    return node && node !== el ? [node] : [];
+  }
+
   function wrapTask(el) {
     restoreSelection();
     const sel = window.getSelection();
     if (!sel.rangeCount) return;
-    let block = sel.getRangeAt(0).startContainer;
-    while (block && block !== el && !(block.nodeType === 1 && block.tagName === 'DIV' && block.parentElement === el)) {
-      block = block.parentNode;
-    }
-    if (!block || block === el) {
-      // в пустой заметке текст лежит прямо в редакторе, без блока: оборачиваем
+    const range = sel.getRangeAt(0);
+    let blocks = selectedBlocks(el, range);
+
+    if (!blocks.length) {
+      // текст лежит прямо в редакторе, без блока: оборачиваем
       const div = document.createElement('div');
       while (el.firstChild) div.appendChild(el.firstChild);
       el.appendChild(div);
-      block = div;
+      blocks = [div];
     }
-    if (block.nodeType !== 1) return;
-    if (block.classList.contains('task')) {
-      block.classList.remove('task');
-      block.querySelector('.box')?.remove();
-      const txt = block.querySelector('.txt');
-      if (txt) {
-        while (txt.firstChild) block.insertBefore(txt.firstChild, txt);
-        txt.remove();
-      }
-    } else {
-      const txt = document.createElement('span');
-      txt.className = 'txt';
-      while (block.firstChild) txt.appendChild(block.firstChild);
-      const box = document.createElement('span');
-      box.className = 'box';
-      box.setAttribute('contenteditable', 'false');
-      block.classList.add('task');
-      block.appendChild(box);
-      block.appendChild(txt);
+
+    const allTasks = blocks.every((b) => b.classList.contains('task'));
+    for (const b of blocks) {
+      if (allTasks) untoTask(b);
+      else toTask(b);
     }
-    block.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // Enter в задаче: круг остаётся только за этой строкой, дальше обычный абзац
+  function exitTask(task, txt) {
+    const sel = window.getSelection();
+    const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const div = document.createElement('div');
+    if (range && txt.contains(range.startContainer)) {
+      const tail = document.createRange();
+      tail.setStart(range.startContainer, range.startOffset);
+      tail.setEndAfter(txt.lastChild || txt);
+      div.appendChild(tail.extractContents());
+    }
+    task.after(div);
+    // пустой блок без непустого текстового узла не держит каретку: браузер пишет в предыдущий
+    if (!div.textContent) {
+      div.textContent = '';
+      div.appendChild(document.createTextNode('\u200b'));
+    }
+    const caret = document.createRange();
+    const anchor = div.firstChild;
+    if (anchor && anchor.nodeType === 3) caret.setStart(anchor, 0);
+    else caret.selectNodeContents(div);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+    task.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function applyLink(url, el) {
@@ -282,7 +345,7 @@ const Editor = (() => {
         if (task) {
           e.preventDefault();
           if (e.shiftKey) insertLineBreak(txt);
-          else splitTask(task, txt);
+          else exitTask(task, txt);
           return;
         }
       }
@@ -309,6 +372,21 @@ const Editor = (() => {
     });
 
     el.addEventListener('click', (e) => {
+      // цель клика в contenteditable — сам редактор, ссылку ищем по точке нажатия
+      let link = e.target.closest && e.target.closest('a[href]');
+      if (!link && document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(e.clientX, e.clientY);
+        const n = r && r.startContainer;
+        const host = n ? (n.nodeType === 1 ? n : n.parentElement) : null;
+        link = host && host.closest ? host.closest('a[href]') : null;
+      }
+      if (link && !e.ctrlKey) {
+        // в заметках ссылка открывается нажатием, а не только с Ctrl
+        e.preventDefault();
+        const href = link.getAttribute('href');
+        if (href && typeof openUrl === 'function') openUrl(href);
+        return;
+      }
       const box = e.target.closest('.box');
       if (!box) return;
       const task = box.closest('.task');
@@ -369,40 +447,6 @@ const Editor = (() => {
         el.focus();
       }
     });
-  }
-
-  // Enter в задаче: хвост текста уезжает в новую задачу под текущей
-  function splitTask(task, txt) {
-    const sel = window.getSelection();
-    const range = sel.rangeCount ? sel.getRangeAt(0) : null;
-    const frag = document.createDocumentFragment();
-    if (range && txt.contains(range.startContainer)) {
-      const tail = document.createRange();
-      tail.setStart(range.startContainer, range.startOffset);
-      tail.setEndAfter(txt.lastChild || txt);
-      frag.appendChild(tail.extractContents());
-    }
-    const next = document.createElement('div');
-    next.className = 'task';
-    const box = document.createElement('span');
-    box.className = 'box';
-    box.setAttribute('contenteditable', 'false');
-    const nt = document.createElement('span');
-    nt.className = 'txt';
-    nt.appendChild(frag);
-    // пустой инлайн не держит каретку: браузер уводит набор в родителя
-    if (!nt.firstChild) nt.appendChild(document.createTextNode('\u200b'));
-    next.appendChild(box);
-    next.appendChild(nt);
-    task.after(next);
-    const caret = document.createRange();
-    const anchor = nt.firstChild || nt;
-    if (anchor.nodeType === 3) caret.setStart(anchor, 0);
-    else caret.selectNodeContents(nt);
-    caret.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(caret);
-    task.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function insertLineBreak(txt) {

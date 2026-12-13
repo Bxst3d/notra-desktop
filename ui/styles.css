@@ -988,11 +988,12 @@ main {
   bottom: 0;
   height: 100%;
   background: var(--accent);
-  transform: translateY(101%);
+  transform: scaleY(0);
+  transform-origin: bottom center;
   transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 .note-body .task.done .box { border-color: var(--accent); }
-.note-body .task.done .box::after { transform: translateY(0); }
+.note-body .task.done .box::after { transform: scaleY(1); }
 
 .note-body .task .txt {
   position: relative;
