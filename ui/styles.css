@@ -492,8 +492,8 @@ main {
 .ctx-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
   border: none;
   background: transparent;
@@ -511,6 +511,8 @@ main {
 .ctx-item.danger:hover:not(:disabled) { background: var(--danger-bg); }
 
 .ctx-kbd { font-size: 11.5px; color: var(--text-3); letter-spacing: 0.02em; }
+.ctx-label { flex: 1; text-align: left; }
+.ctx-ico { flex: none; color: var(--text-2); }
 
 .ctx-sep { height: 1px; background: var(--hairline); margin: 5px 8px; }
 
@@ -621,26 +623,6 @@ main {
 .dlg-btn.primary:hover { background: var(--accent-strong); }
 
 /* pill variant — floating glass capsule for the list pane */
-.ctx-menu.pill {
-  display: flex;
-  flex-direction: row;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px;
-  border-radius: 999px;
-}
-
-.ctx-menu.pill .ctx-item {
-  width: auto;
-  gap: 7px;
-  padding: 8px 14px;
-  border-radius: 999px;
-}
-
-.ctx-menu.pill .ctx-item .ctx-ico { width: 14px; height: 14px; stroke-width: 1.8; color: var(--text-2); }
-.ctx-menu.pill .ctx-item:hover:not(:disabled) .ctx-ico { color: var(--text); }
-.ctx-menu.pill .ctx-item.icon-only { padding: 8px; }
-
 /* ---------- modals: delete confirm, telegram connect, quit confirm ---------- */
 
 #modal-overlay,
@@ -887,6 +869,9 @@ main {
   /* плюс: поднимается вся кнопка — иконка остаётся по центру, ничего не кренится */
   #btn-new { transition: transform 0.16s cubic-bezier(0.2, 0.7, 0.3, 1); }
   #btn-new:hover { transform: translateY(-1px); }
+  /* шестерёнка плавно проворачивается под курсором */
+  #btn-settings .icon { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
+  #btn-settings:hover .icon { transform: rotate(120deg); }
   #btn-new:active { transform: translateY(0) scale(0.92); }
 }
 

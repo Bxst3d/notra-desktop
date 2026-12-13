@@ -410,10 +410,10 @@ function closeMenu() {
   }
 }
 
-function showMenu(x, y, items, opts = {}) {
+function showMenu(x, y, items) {
   closeMenu();
   menuEl = document.createElement('div');
-  menuEl.className = 'ctx-menu glass' + (opts.pill ? ' pill' : '');
+  menuEl.className = 'ctx-menu glass';
   for (const it of items) {
     if (it.sep) {
       const s = document.createElement('div');
@@ -441,6 +441,7 @@ function showMenu(x, y, items, opts = {}) {
       b.setAttribute('aria-label', it.label);
       b.classList.add('icon-only');
     } else {
+      l.className = 'ctx-label';
       l.textContent = it.label;
       b.appendChild(l);
     }
@@ -525,31 +526,24 @@ document.addEventListener('contextmenu', (e) => {
 });
 
 function showCreatePill(x, y) {
+  // три строки: создать, вставить, обновить Telegram. Отключение живёт в настройках
   const items = [
-    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], action: () => newNote() },
+    { label: 'Создать', ico: ['M12 5v14', 'M5 12h14'], kbd: 'Ctrl+N', action: () => newNote() },
     {
       label: 'Вставить из буфера',
       ico: ['M9 3h6v3H9z', 'M7 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1'],
+      kbd: 'Ctrl+V',
       action: () => pasteAsNote(),
     },
   ];
   const plane = ['M22 2 11 13', 'M22 2 15 22l-4-9-9-4z'];
   const refresh = ['M21 12a9 9 0 1 1-2.6-6.4', 'M21 3v6h-6'];
   if (tgConnected) {
-    items.push(
-      { label: 'Обновить Telegram', ico: refresh, action: () => syncTg(true) },
-      { label: 'Отключить Telegram', danger: true, action: () => tgDisconnect() },
-    );
+    items.push({ label: 'Обновить Telegram', ico: refresh, action: () => syncTg(true) });
   } else {
     items.push({ label: 'Подключить Telegram', ico: plane, action: () => openTgModal() });
   }
-  items.push({
-    label: 'Настройки',
-    ico: ['M21 4h-7', 'M10 4H3', 'M21 12h-9', 'M8 12H3', 'M21 20h-5', 'M12 20H3', 'M14 2v4', 'M8 10v4', 'M16 18v4'],
-    iconOnly: true,
-    action: () => openSettings(),
-  });
-  showMenu(x, y, items, { pill: true });
+  showMenu(x, y, items);
 }
 
 async function pasteAsNote() {
@@ -986,6 +980,7 @@ appWindow.onCloseRequested((event) => {
 $('btn-new').addEventListener('click', (e) => { e.currentTarget.blur(); newNote(); });
 $('btn-create').addEventListener('click', () => newNote());
 $('btn-pin').addEventListener('click', (e) => { e.currentTarget.blur(); togglePin(); });
+$('btn-settings').addEventListener('click', (e) => { e.currentTarget.blur(); openSettings(); });
 $('btn-delete').addEventListener('click', (e) => { e.currentTarget.blur(); confirmDelete(); });
 
 listEl.addEventListener('click', (e) => {
@@ -1180,7 +1175,7 @@ function __runUitest(mode) {
           { label: 'Удалить', danger: true, action: () => {} },
         ]);
       }, 200);
-    } else if (mode === 'pill') {
+    } else if (mode === 'create-menu') {
       setTimeout(() => showCreatePill(160, 320), 200);
     } else if (mode === 'focus') {
       setTimeout(() => {
