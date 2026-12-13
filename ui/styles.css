@@ -502,11 +502,24 @@ main {
   box-shadow:
     0 18px 48px var(--shadow-menu),
     inset 0 1px 0 var(--edge-hi-strong);
-  animation: menu-in 0.14s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  /* точка роста задаётся из JS по месту вызова: меню раскрывается от курсора, а не от центра */
+  transform-origin: 50% 50%;
+  animation: menu-in 0.18s cubic-bezier(0.16, 1.02, 0.24, 1) both;
 }
 
 @keyframes menu-in {
-  from { opacity: 0; transform: scale(0.96) translateY(-3px); }
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: none; }
+}
+
+/* закрытие: короткий обратный ход, чтобы меню не исчезало рывком */
+.ctx-menu.closing {
+  animation: menu-out 0.12s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes menu-out {
+  to { opacity: 0; transform: scale(0.94); }
 }
 
 .ctx-item {

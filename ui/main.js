@@ -403,15 +403,24 @@ $('modal-overlay').addEventListener('pointerdown', (e) => {
 
 let menuEl = null;
 
-function closeMenu() {
-  if (menuEl) {
-    menuEl.remove();
-    menuEl = null;
+let menuCloseTimer = 0;
+
+// instant — когда на месте старого меню сразу открывается новое, ждать нечего
+function closeMenu(instant) {
+  if (!menuEl) return;
+  const el = menuEl;
+  menuEl = null;
+  clearTimeout(menuCloseTimer);
+  if (instant) {
+    el.remove();
+    return;
   }
+  el.classList.add('closing');
+  menuCloseTimer = setTimeout(() => el.remove(), 130);
 }
 
 function showMenu(x, y, items) {
-  closeMenu();
+  closeMenu(true);
   menuEl = document.createElement('div');
   menuEl.className = 'ctx-menu glass';
   for (const it of items) {
@@ -453,8 +462,14 @@ function showMenu(x, y, items) {
   }
   document.body.appendChild(menuEl);
   const r = menuEl.getBoundingClientRect();
-  menuEl.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
-  menuEl.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+  const left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8));
+  menuEl.style.left = left + 'px';
+  menuEl.style.top = top + 'px';
+  // растёт от точки вызова; у краёв экрана точка прижимается внутрь меню
+  const ox = Math.max(0, Math.min(r.width, x - left));
+  const oy = Math.max(0, Math.min(r.height, y - top));
+  menuEl.style.transformOrigin = ox + 'px ' + oy + 'px';
 }
 
 async function pasteInto(field) {
