@@ -33,3 +33,15 @@ jobs:
       - name: Build
         run: cargo build --release --locked
         working-directory: src-tauri
+
+  ui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Playwright
+        run: npm i -g playwright && npx playwright install chromium
+      - name: Interface tests
+        run: node tests/ui.test.js

@@ -28,7 +28,7 @@
 <p align="center">
   <img src="docs/screenshots/telegram.png" width="420" alt="Сообщение из Telegram со ссылкой">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/pill.png" width="420" alt="Пилюля-меню в списке">
+  <img src="docs/screenshots/menu.png" width="420" alt="Меню создания по правому клику">
 </p>
 <p align="center">
   <img src="docs/screenshots/dialog.png" width="420" alt="Диалог удаления">
@@ -88,9 +88,17 @@ notra рассчитан на Windows 11 x64: стеклянный фон пос
 ```bash
 cd src-tauri
 cargo build --release              # бинарь: target/release/notra.exe
-cargo test --release               # тесты хранилища и шифрования
+cargo test --release               # тесты хранилища, шифрования и разбора Telegram
 cargo tauri build --bundles nsis   # установщик, нужен tauri-cli
 ```
+
+Интерфейс проверяется отдельно, в обычном Chromium: вместо Tauri подставляется заглушка с состоянием, поэтому тесты идут без сборки приложения.
+
+```bash
+node tests/ui.test.js              # 11 проверок: список, поиск, меню, темы, диалоги
+```
+
+Нужен `playwright` (`npm i -g playwright && npx playwright install chromium`).
 
 `tauri-cli` ставится командой `cargo install tauri-cli --version "^2" --locked`. Иконка перегенерируется утилитой без зависимостей:
 
@@ -103,7 +111,8 @@ cargo run --manifest-path tools/icongen/Cargo.toml -- src-tauri/icons
 - [Tauri 2](https://v2.tauri.app/): окно, IPC, хранение. Плагины clipboard-manager и opener.
 - [grammers](https://github.com/Lonami/grammers) для MTProto.
 - Vanilla HTML/CSS/JS, без сборщиков и npm-зависимостей.
-- Шрифт [Golos Text](https://fonts.google.com/specimen/Golos+Text) (SIL OFL). Иконка приложения — собственный PNG/ICO-энкодер на std (`tools/icongen`).
+- Шрифты: [Golos Text](https://fonts.google.com/specimen/Golos+Text) для интерфейса и [Fraunces](https://fonts.google.com/specimen/Fraunces) для логотипа, оба SIL OFL (`ui/fonts/OFL.txt`, `ui/fonts/OFL-fraunces.txt`). Логотип в подвале настроек — контуры, вынутые из Fraunces, а не текст.
+- Иконка приложения — собственный PNG/ICO-энкодер на std (`tools/icongen`).
 
 ## Лицензия
 
