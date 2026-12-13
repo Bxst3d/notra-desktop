@@ -118,6 +118,10 @@ cargo run --manifest-path tools/icongen/Cargo.toml -- src-tauri/icons
 - Шрифты: [Golos Text](https://fonts.google.com/specimen/Golos+Text) для интерфейса и [Fraunces](https://fonts.google.com/specimen/Fraunces) для логотипа, оба SIL OFL (`ui/fonts/OFL.txt`, `ui/fonts/OFL-fraunces.txt`). Логотип в подвале настроек — контуры, вынутые из Fraunces, а не текст.
 - Иконка приложения — собственный PNG/ICO-энкодер на std (`tools/icongen`).
 
+## История версий
+
+[CHANGELOG.md](CHANGELOG.md) — что менялось между версиями.
+
 ## Лицензия
 
 [MIT](LICENSE). Шрифт Golos Text — [SIL OFL](ui/fonts/OFL.txt).

@@ -118,6 +118,10 @@ cargo run --manifest-path tools/icongen/Cargo.toml -- src-tauri/icons
 - Vanilla HTML/CSS/JS, no bundler and no npm dependencies.
 - [Golos Text](https://fonts.google.com/specimen/Golos+Text) font (SIL OFL). The app icon comes from a PNG/ICO encoder written on std (`tools/icongen`).
 
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md) — what changed between versions.
+
 ## License
 
 [MIT](LICENSE). The Golos Text font is [SIL OFL](ui/fonts/OFL.txt).
