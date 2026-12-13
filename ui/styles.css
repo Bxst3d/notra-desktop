@@ -890,18 +890,26 @@ main {
 }
 
 /* ---------- тема «Стекло» ---------- */
+[data-theme="glass"] .note-item.selected,
+[data-theme="glass"] .note-item.selected:hover {
+  background: rgba(10, 132, 255, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(140, 195, 255, 0.35);
+}
+[data-theme="glass"] .set-group { color: rgba(232, 238, 245, 0.66); }
+[data-theme="glass"] .note-item .n-date,
+[data-theme="glass"] .note-item .n-preview { color: rgba(226, 233, 240, 0.6); }
 .lg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 [data-theme="glass"] {
   color-scheme: dark;
   --text: #eef2f6;
   --text-2: #b9c3ce;
-  --text-3: #8b96a3;
-  --page: rgba(10, 14, 20, 0.32);
-  --glow-1: rgba(56, 132, 255, 0.5);
-  --glow-2: rgba(122, 92, 255, 0.42);
-  --glass: rgba(20, 26, 34, 0.3);
-  --glass-deep: rgba(14, 19, 26, 0.42);
+  --text-3: rgba(226, 233, 240, 0.62);
+  --page: transparent;
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --glass: rgba(14, 19, 26, 0.52);
+  --glass-deep: rgba(9, 13, 18, 0.64);
   --hairline: rgba(255, 255, 255, 0.13);
   --hover: rgba(255, 255, 255, 0.09);
   --field: rgba(255, 255, 255, 0.07);
@@ -934,23 +942,16 @@ main {
   --sk-sheen: rgba(255, 255, 255, 0.16);
 }
 
-/* под панелями должно быть что преломлять: три цветных пятна на всю страницу */
-[data-theme="glass"] body {
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='4'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.5'/></svg>"),
-    radial-gradient(880px 600px at 10% 6%, rgba(56, 132, 255, 0.5), transparent 62%),
-    radial-gradient(820px 560px at 94% 90%, rgba(122, 92, 255, 0.46), transparent 60%),
-    radial-gradient(760px 520px at 60% 44%, rgba(0, 198, 255, 0.2), transparent 66%),
-    var(--page);
-}
+/* окно прозрачное: стекло должно преломлять настоящий рабочий стол, а не нашу заливку */
+[data-theme="glass"] body { background: transparent; }
 
 /* панели преломляют фон: blur, повышенная насыщенность и смещение по шуму.
    глянец сверху и светлая кромка дают тот самый линзовый вид */
 [data-theme="glass"] .glass {
   background-color: var(--glass);
   background-image:
-    linear-gradient(158deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02) 34%,
-      rgba(255, 255, 255, 0.07) 58%, rgba(255, 255, 255, 0.01) 100%);
+    linear-gradient(158deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 32%,
+      rgba(0, 0, 0, 0.04) 62%, rgba(0, 0, 0, 0.18) 100%);
   backdrop-filter: blur(26px) saturate(1.85) brightness(1.06) url(#glass-bend);
   -webkit-backdrop-filter: blur(26px) saturate(1.85) brightness(1.06) url(#glass-bend);
   border: 1px solid rgba(255, 255, 255, 0.16);

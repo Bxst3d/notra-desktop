@@ -750,6 +750,7 @@ function closeSettings() {
 function renderSettings() {
   const order = ['dark', 'light', 'system', 'glass'];
   $('seg-theme').style.setProperty('--i', String(Math.max(0, order.indexOf(settings.theme))));
+  $('seg-theme').style.setProperty('--drag', '0px');
   $('seg-theme').querySelectorAll('.seg-btn').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
   });
@@ -823,6 +824,14 @@ function segRelease(e) {
 
 segEl.addEventListener('pointerup', segRelease);
 segEl.addEventListener('pointercancel', segRelease);
+// отпускание за пределами окна не должно оставлять пилюлю висеть где попало
+segEl.addEventListener('lostpointercapture', (e) => segRelease(e));
+window.addEventListener('blur', () => {
+  if (!segDrag) return;
+  segEl.style.setProperty('--drag', '0px');
+  segEl.classList.remove('dragging');
+  segDrag = null;
+});
 $('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
 $('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
 $('set-proxy').addEventListener('change', (e) => saveSettings({ proxy: e.target.value }));
