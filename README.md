@@ -10,12 +10,13 @@
 
 ## Features
 
+- Bold, italic, underline and links on a selection; a line can be turned into a task with a circle that fills and strikes the text through from left to right.
 - Autosave as you type. Unsaved text is written to disk when the app closes, when you switch notes and when the window loses focus.
 - Indent with Tab, Shift+Tab removes the indent. A selection spanning several lines shifts as a whole.
 - Search across titles and text, pinned notes in their own section.
 - Telegram: Saved Messages show up in the list with a short title; the full text opens in the editor. Links, including ones embedded in words, open in the browser. A message can be hidden from the list and stays in Telegram. While a sync is running, the list already shows the cached messages.
 - Themes "Chocolate" (dark) and "Cream" (light), or follow the system.
-- Settings: theme, interface language, confirmation on close, start with Windows, proxy for Telegram.
+- Settings: theme, confirmation on close, start with Windows, proxy for Telegram.
 - Glass context menus and dialogs over Mica.
 
 ## Screenshots

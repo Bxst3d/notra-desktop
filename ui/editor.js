@@ -240,10 +240,10 @@ const Editor = (() => {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'b' || e.key === 'i' || e.key === 'u' || e.key === 'k')) {
         e.preventDefault();
         if (e.key === 'k') openLinkField();
-        else toggleInline(el, e.key === 'b' ? 'strong' : 'em');
+        else toggleInline(el, e.key === 'b' ? 'strong' : e.key === 'i' ? 'em' : 'u');
       }
     });
 
@@ -283,6 +283,7 @@ const Editor = (() => {
     const bar = bubble();
     bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'strong'); showBar(el); });
     bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'em'); showBar(el); });
+    bar.querySelector('[data-cmd="underline"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'u'); showBar(el); });
     bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); hideBar(); });
 
     const linkBtn = bar.querySelector('[data-cmd="link"]');

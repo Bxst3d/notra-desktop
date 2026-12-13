@@ -1059,12 +1059,45 @@ main {
 }
 .fmt-btn:hover { background: var(--menu-hover); color: var(--text); transform: translateY(-1px); }
 .fmt-btn:active { transform: scale(0.9); }
-.fmt-btn .glyph { font-size: 15px; line-height: 1; }
+.fmt-btn .glyph {
+  font-size: 15px;
+  line-height: 1;
+  position: relative;
+  display: inline-block;
+  transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1), text-shadow 0.34s ease;
+}
 .fmt-btn .g-b { font-weight: 750; }
 .fmt-btn .g-i { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 16px; }
-.fmt-btn .icon { width: 15px; height: 15px; }
-.fmt-btn .tick { opacity: 0; transition: opacity 0.18s ease; }
-.fmt-btn:hover .tick { opacity: 1; }
+.fmt-btn .icon { width: 15px; height: 15px; transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1); }
+
+/* жесты повторяют смысл: жирность наливается, курсив наклоняется,
+   подчёркивание прочерчивается, цепочка поворачивается, галочка дорисовывается */
+.fmt-btn:hover .g-b { text-shadow: 0.45px 0 0 currentColor, -0.45px 0 0 currentColor; transform: translateY(0.5px); }
+.fmt-btn:hover .g-i { transform: skewX(-9deg) translateX(-0.5px); }
+
+.fmt-btn .g-u::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -2px;
+  height: 1.2px;
+  background: currentColor;
+  border-radius: 1px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fmt-btn:hover .g-u::after { transform: scaleX(1); }
+
+.fmt-btn:hover .chain { transform: rotate(-12deg) scale(1.05); }
+
+.fmt-btn .tick {
+  stroke-dasharray: 9;
+  stroke-dashoffset: 9;
+  transition: stroke-dashoffset 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.fmt-btn:hover .tick { stroke-dashoffset: 0; }
 .fmt-link {
   display: none;
   width: 186px;

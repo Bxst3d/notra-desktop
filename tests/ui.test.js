@@ -261,6 +261,31 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // подчёркивание и курсив: та же механика, что у жирности
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="underline"]');
+    await p.waitForTimeout(150);
+    const u = await p.evaluate(() => !!document.querySelector('#note-body u'));
+    await p.click('#fmt-bar [data-cmd="italic"]');
+    await p.waitForTimeout(150);
+    const em = await p.evaluate(() => !!document.querySelector('#note-body em'));
+    // повторный клик снимает формат
+    await p.click('#fmt-bar [data-cmd="underline"]');
+    await p.waitForTimeout(150);
+    const uOff = await p.evaluate(() => !!document.querySelector('#note-body u'));
+    check('подчёркивание и курсив ставятся и снимаются', u && em && !uOff, { u, em, uOff });
+  });
+
+  await withPage(browser, async (p) => {
     // задача: кнопка в панели, клик по кружку ставит галочку и зачёркивает
     await p.evaluate(() => {
       const el = document.getElementById('note-body');
@@ -351,7 +376,7 @@ async function withPage(browser, fn) {
     await p.click('#fmt-bar [data-cmd="task"]');
     await p.waitForTimeout(200);
     const task = await p.evaluate(() => !!document.querySelector('#note-body .task'));
-    check('после ссылки панель в обычном режиме и задача ставится', buttons === 4 && task, { buttons, task });
+    check('после ссылки панель в обычном режиме и задача ставится', buttons === 5 && task, { buttons, task });
 
     // и контекстное меню по списку всё ещё открывается
     await p.click('#pane-list', { button: 'right', position: { x: 120, y: 380 } });
