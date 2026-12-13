@@ -261,6 +261,29 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // кружок задачи: толстая рамка и никакого роста геометрии при наведении
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(250);
+    await p.hover('#note-body .task .box');
+    await p.waitForTimeout(300);
+    const hov = await p.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('#note-body .task .box'));
+      return { border: cs.borderTopWidth, transform: cs.transform, overflow: cs.overflow };
+    });
+    check('кружок толстый и не растёт при наведении', hov.border === '2px' && hov.transform === 'none', hov);
+  });
+
+  await withPage(browser, async (p) => {
     // подчёркивание и курсив: та же механика, что у жирности
     await p.evaluate(() => {
       const el = document.getElementById('note-body');
