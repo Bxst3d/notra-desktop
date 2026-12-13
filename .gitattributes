@@ -1,0 +1,8 @@
+# один стиль концов строк в репозитории, независимо от настроек git на машине
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.exe binary
+*.woff2 binary
+*.ttf binary
