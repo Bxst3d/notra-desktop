@@ -1010,7 +1010,7 @@ main {
   content: '';
   position: absolute;
   left: 0;
-  top: calc(50% - 2px);
+  top: calc(50% - 1px);
   height: 4px;
   width: 0%;
   border-radius: 2px;          /* скруглённые концы, как у штриха ручкой */
@@ -1021,6 +1021,7 @@ main {
 }
 .note-body .task.done .txt::after { width: 100%; }
 .note-body .task.done .txt { opacity: 0.45; }
+.note-body .task.done { caret-color: transparent; }
 
 /* ---------- панель форматирования ---------- */
 

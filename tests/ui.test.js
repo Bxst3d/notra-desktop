@@ -281,6 +281,27 @@ async function withPage(browser, fn) {
       return { border: cs.borderTopWidth, transform: cs.transform, overflow: cs.overflow };
     });
     check('кружок толстый и не растёт при наведении', hov.border === '2px' && hov.transform === 'none', hov);
+
+    // выполненную задачу нельзя править и в ней не мигает каретка
+    await p.click('#note-body .task .box');
+    await p.waitForTimeout(300);
+    const before = await p.evaluate(() => document.querySelector('#note-body .task .txt').textContent);
+    await p.click('#note-body .task.done .txt');
+    await p.keyboard.type('ZZZ');
+    await p.waitForTimeout(200);
+    const lock = await p.evaluate(() => {
+      const task = document.querySelector('#note-body .task.done');
+      return {
+        editable: task.getAttribute('contenteditable'),
+        text: task.querySelector('.txt').textContent,
+        caret: getComputedStyle(task).caretColor,
+      };
+    });
+    check(
+      'выполненная задача не редактируется',
+      lock.editable === 'false' && lock.text === before && !lock.text.includes('ZZZ') && lock.caret === 'rgba(0, 0, 0, 0)',
+      { before, lock }
+    );
   });
 
   await withPage(browser, async (p) => {

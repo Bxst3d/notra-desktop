@@ -10,10 +10,19 @@ const Editor = (() => {
 
   const CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 8.5 7.1 10.9 11.9 5.7"/></svg>';
 
+  // выполненные задачи нельзя править: курсор в них не встаёт
+  function setTaskEditable(task, editable) {
+    if (editable) task.removeAttribute('contenteditable');
+    else task.setAttribute('contenteditable', 'false');
+  }
+
   // галочка дорисовывается после чистки: svg не входит в белый список и не может прийти извне
   function ensureChecks(root) {
     for (const box of root.querySelectorAll('.box')) {
       if (!box.querySelector('svg')) box.innerHTML = CHECK_SVG;
+    }
+    for (const task of root.querySelectorAll('.task')) {
+      setTaskEditable(task, !task.classList.contains('done'));
     }
   }
 
@@ -261,7 +270,20 @@ const Editor = (() => {
       if (!box) return;
       const task = box.closest('.task');
       if (!task) return;
-      task.classList.toggle('done');
+      const done = task.classList.toggle('done');
+      setTaskEditable(task, !done);
+      if (!done) {
+        // вернули в работу — ставим курсор в конец текста
+        const txt = task.querySelector('.txt');
+        if (txt) {
+          const range = document.createRange();
+          range.selectNodeContents(txt);
+          range.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
       task.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
