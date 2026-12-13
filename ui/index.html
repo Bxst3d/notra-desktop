@@ -8,7 +8,7 @@
     // the theme of the previous run goes on before the first paint; settings.json is checked once the app starts
     try { document.documentElement.dataset.theme = localStorage.getItem('tasks.theme') || 'dark'; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=155">
+  <link rel="stylesheet" href="styles.css?v=156">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
@@ -41,13 +41,11 @@
           <path d="M10 11v5M14 11v5"/>
         </svg>
       </button>
-      <span class="tb-sep" aria-hidden="true"></span>
       <button class="tb-btn tb-accent" id="btn-new" title="Новая заметка (Ctrl+N)" aria-label="Новая заметка">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5v14M5 12h14"/>
         </svg>
       </button>
-      <span class="tb-sep" aria-hidden="true"></span>
       <button class="tb-btn" id="btn-settings" title="Настройки (Ctrl+,)" aria-label="Настройки">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3"/>
