@@ -1016,6 +1016,15 @@ main {
 }
 .note-body .task.done .txt::after { width: 100%; }
 .note-body .task.done .txt { opacity: 0.45; }
+
+/* в многострочной задаче псевдоэлемент рисует одну линию по центру блока —
+   там зачёркиваем каждую строку обычным text-decoration */
+.note-body .task.multiline .txt::after { content: none; }
+.note-body .task.done.multiline .txt {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-skip-ink: none;
+}
 .note-body .task.done { caret-color: transparent; }
 
 /* ---------- панель форматирования ---------- */

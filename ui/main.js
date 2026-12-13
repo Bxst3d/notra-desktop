@@ -255,6 +255,7 @@ function selectNote(id) {
   setEditorMode('note');
   $('note-title').value = n.title;
   $('note-body').innerHTML = Editor.toHtml(n.body);
+  requestAnimationFrame(() => Editor.refresh($('note-body')));
   $('meta').textContent = fmtDate(n.updated);
   showEditor(true);
   updateButtons();

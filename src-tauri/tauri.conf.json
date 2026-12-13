@@ -4,7 +4,8 @@
   "version": "1.6.0",
   "identifier": "app.notra.desktop",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../ui",
+    "beforeBuildCommand": "node ../tools/bump-assets.js"
   },
   "app": {
     "withGlobalTauri": true,
@@ -21,7 +22,9 @@
         "transparent": true,
         "shadow": true,
         "windowEffects": {
-          "effects": ["mica"],
+          "effects": [
+            "mica"
+          ],
           "state": "followsWindowActiveState"
         }
       }
@@ -35,6 +38,11 @@
     "targets": [],
     "shortDescription": "Заметки и Telegram Saved Messages в одном окне",
     "longDescription": "notra — быстрый редактор заметок со стеклянным интерфейсом: автосохранение, закрепление, поиск и синхронизация Saved Messages из Telegram. Данные хранятся только на компьютере.",
-    "icon": ["icons/icon.ico", "icons/128x128.png", "icons/32x32.png", "icons/256x256.png"]
+    "icon": [
+      "icons/icon.ico",
+      "icons/128x128.png",
+      "icons/32x32.png",
+      "icons/256x256.png"
+    ]
   }
 }

@@ -17,9 +17,31 @@ const Editor = (() => {
   }
 
   // состояние задач восстанавливается после чистки: в файле class переживает сохранение
+  function refreshStrike(root) {
+    for (const task of root.querySelectorAll('.task')) {
+      const txt = task.querySelector('.txt');
+      if (!txt) continue;
+      // у блочного элемента всегда один rect: считаем строки по текстовому диапазону
+      const range = document.createRange();
+      range.selectNodeContents(txt);
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      task.classList.toggle('multiline', lines > 1);
+    }
+  }
+
   function syncTasks(root) {
     for (const box of root.querySelectorAll('.box')) box.innerHTML = '';
     for (const task of root.querySelectorAll('.task')) {
+      // старые заметки могли сохранить два куска текста в одной задаче — склеиваем
+      const parts = [...task.children].filter((c) => c.classList.contains('txt'));
+      if (parts.length > 1) {
+        const first = parts[0];
+        for (const extra of parts.slice(1)) {
+          first.appendChild(document.createTextNode(' '));
+          while (extra.firstChild) first.appendChild(extra.firstChild);
+          extra.remove();
+        }
+      }
       setTaskEditable(task, !task.classList.contains('done'));
     }
   }
@@ -237,7 +259,10 @@ const Editor = (() => {
   }
 
   function bind(el, onChange) {
-    el.addEventListener('input', onChange);
+    el.addEventListener('input', () => {
+      refreshStrike(el);
+      onChange();
+    });
 
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.isComposing) {
@@ -283,6 +308,7 @@ const Editor = (() => {
       if (!task) return;
       const done = task.classList.toggle('done');
       setTaskEditable(task, !done);
+      refreshStrike(el);
       if (!done) {
         // вернули в работу — ставим курсор в конец текста
         const txt = task.querySelector('.txt');
@@ -396,5 +422,5 @@ const Editor = (() => {
     setTimeout(() => field.focus(), 0);
   }
 
-  return { toHtml, plain, read: (el) => sanitize(el.innerHTML).replace(/\u200b/g, ''), bind, sanitize };
+  return { toHtml, plain, read: (el) => sanitize(el.innerHTML).replace(/\u200b/g, ''), bind, sanitize, refresh: refreshStrike };
 })();
