@@ -958,21 +958,29 @@ main {
 .note-body .task {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 10px;
 }
 .note-body .task .box {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 4.5px;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  margin-top: 5px;
   border-radius: 50%;
-  border: 1.4px solid var(--text-3);
+  border: 1.2px solid color-mix(in srgb, var(--text-3) 75%, transparent);
   cursor: pointer;
   position: relative;
-  transition: border-color 0.2s, background-color 0.2s, transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+  transition:
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
-.note-body .task .box:hover { border-color: var(--accent); transform: scale(1.1); }
-.note-body .task .box:active { transform: scale(0.9); }
+.note-body .task .box:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  transform: scale(1.06);
+}
+.note-body .task .box:active { transform: scale(0.92); }
 .note-body .task .box::before {
   content: '';
   position: absolute;
@@ -990,6 +998,8 @@ main {
 
 .note-body .task .txt {
   position: relative;
+  flex: 0 1 auto;   /* ширина по тексту, иначе зачёркивание уезжает до края колонки */
+  min-width: 0;
   transition: opacity 0.32s ease, color 0.32s ease;
 }
 .note-body .task .txt::after {
@@ -1005,7 +1015,7 @@ main {
   transition: width 0.38s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 .note-body .task.done .txt::after { width: 100%; }
-.note-body .task.done .txt { opacity: 0.42; }
+.note-body .task.done .txt { opacity: 0.45; }
 
 /* ---------- панель форматирования ---------- */
 

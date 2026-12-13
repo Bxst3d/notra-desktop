@@ -344,6 +344,56 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // санитайзер: скрипты, обработчики и javascript: в href не должны переживать загрузку
+    const cleaned = await p.evaluate(() => {
+      const html = Editor.toHtml(
+        '<div onclick="steal()">a</div><script>bad()</script><img src=x onerror="bad()">' +
+          '<a href="javascript:alert(1)">evil</a><a href="https://ok.example">good</a>'
+      );
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      const tags = [...box.querySelectorAll('*')].map((e) => e.tagName);
+      const attrs = [...box.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.name));
+      return { html, tags, attrs, text: box.textContent };
+    });
+    check(
+      'разметка чистится: чужие теги, обработчики и javascript: не переживают загрузку',
+      !cleaned.tags.includes('SCRIPT') &&
+        !cleaned.tags.includes('IMG') &&
+        !cleaned.attrs.some((a) => a.startsWith('on')) &&
+        !/javascript:/i.test(cleaned.html) &&
+        !cleaned.text.includes('bad()') &&
+        cleaned.html.includes('href="https://ok.example"') &&
+        cleaned.text.includes('evil'),
+      cleaned
+    );
+  });
+
+  await withPage(browser, async (p) => {
+    // у пользователя может быть отключена анимация в Windows — зачёркивание обязано появиться
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(200);
+    await p.click('#note-body .task .box');
+    await p.waitForTimeout(150);
+    const strike = await p.evaluate(() => {
+      const txt = document.querySelector('#note-body .task .txt');
+      return { done: txt.closest('.task').classList.contains('done'), width: parseFloat(getComputedStyle(txt, '::after').width) };
+    });
+    check('при выключенных анимациях зачёркивание всё равно видно', strike.done && strike.width > 20, strike);
+  });
+
+  await withPage(browser, async (p) => {
     const stray = await p.evaluate(() => ({
       emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.body.innerText),
       emptyTitles: [...document.querySelectorAll('.n-title')].filter((e) => !e.textContent.trim()).length,

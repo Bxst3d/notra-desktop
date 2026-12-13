@@ -1,0 +1,90 @@
+# Мутационная проверка: ломаем код по одному месту и смотрим, падает ли набор тестов.
+# Если после поломки тесты остаются зелёными - тест ничего не проверяет.
+import json
+import pathlib
+import re
+import subprocess
+
+ROOT = pathlib.Path("C:/Users/zajdu/WorkBuddy AI/2026-12-13-02-53-57/tasks")
+
+MUTATIONS = [
+    ("жирность: не оборачивать выделение",
+     "ui/editor.js",
+     "    const frag = range.extractContents();\n    const wrap = document.createElement(tag);",
+     "    const frag = range.extractContents();\n    const wrap = document.createElement('span');"),
+    ("ссылка: не создавать тег a",
+     "ui/editor.js",
+     "    const a = document.createElement('a');",
+     "    const a = document.createElement('span');"),
+    ("ссылка: не снимать класс link при закрытии",
+     "ui/editor.js",
+     "    bar.classList.remove('link');\n",
+     ""),
+    ("панель: прятать, даже когда фокус в её поле",
+     "ui/editor.js",
+     "      if (!keepForField()) hideBar();\n    }, 150));",
+     "      hideBar();\n    }, 150));"),
+    ("задача: отключить зачёркивание",
+     "ui/styles.css",
+     ".note-body .task.done .txt::after { width: 100%; }",
+     ".note-body .task.done .txt::after { width: 0; }"),
+    ("задача: не переключать done по клику",
+     "ui/editor.js",
+     "      task.classList.toggle('done');",
+     "      task.classList.remove('done');"),
+    ("санитайзер: не выбрасывать script",
+     "ui/editor.js",
+     "        if (DROP.has(child.tagName)) {",
+     "        if (false) {"),
+    ("меню: не открывать",
+     "ui/main.js",
+     "function showMenu(x, y, items) {\n  closeMenu(true);",
+     "function showMenu(x, y, items) {\n  return;\n  closeMenu(true);"),
+    ("поиск: не фильтровать",
+     "ui/main.js",
+     "  return notes.filter((n) => `${n.title} ${Editor.plain(n.body)}`.toLowerCase().includes(q));",
+     "  return notes;"),
+    ("санитайзер: пропускать любые теги",
+     "ui/editor.js",
+     "        if (!ALLOWED.has(child.tagName)) {",
+     "        if (false) {"),
+    ("жирность: команда выходит сразу",
+     "ui/editor.js",
+     "  function toggleInline(el, tag) {\n    const range = selectionInBody(el);",
+     "  function toggleInline(el, tag) {\n    return false;\n    const range = selectionInBody(el);"),
+]
+
+
+def run_tests():
+    out = subprocess.run(["node", "tests/ui.test.js"], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    text = out.stdout + out.stderr
+    m = re.search(r"(\d+)/(\d+) проверок прошло", text)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    return 0, 0
+
+
+base_pass, base_total = run_tests()
+print(f"без мутаций: {base_pass}/{base_total}\n")
+
+results = []
+for name, rel, old, new in MUTATIONS:
+    path = ROOT / rel
+    original = path.read_text(encoding="utf-8")
+    if old not in original:
+        results.append((name, "НЕ НАЙДЕНО В КОДЕ", base_pass, base_total))
+        continue
+    path.write_text(original.replace(old, new, 1), encoding="utf-8", newline="")
+    try:
+        passed, total = run_tests()
+    finally:
+        path.write_text(original, encoding="utf-8", newline="")
+    verdict = "ловится" if passed < base_pass else "ПРОПУЩЕНО"
+    results.append((name, verdict, passed, total))
+
+print(f"{'мутация':52} {'итог':12} тесты")
+for name, verdict, passed, total in results:
+    print(f"{name:52} {verdict:12} {passed}/{total}")
+
+caught = sum(1 for r in results if r[1] == "ловится")
+print(f"\nпоймано {caught} из {len(results)}")

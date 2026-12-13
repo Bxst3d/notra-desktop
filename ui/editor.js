@@ -5,6 +5,8 @@
 const Editor = (() => {
   const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'A', 'DIV', 'BR', 'SPAN']);
   const CLASSES = new Set(['task', 'box', 'txt', 'done']);
+  // эти выбрасываются вместе с содержимым, а не разворачиваются в текст
+  const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE']);
 
   const escapeHtml = (s) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -19,6 +21,10 @@ const Editor = (() => {
           continue;
         }
         if (child.nodeType !== 1) continue;
+        if (DROP.has(child.tagName)) {
+          child.remove();
+          continue;
+        }
         if (!ALLOWED.has(child.tagName)) {
           const frag = document.createDocumentFragment();
           while (child.firstChild) frag.appendChild(child.firstChild);
@@ -113,9 +119,50 @@ const Editor = (() => {
     if (savedRange) sel.addRange(savedRange);
   }
 
-  function exec(cmd) {
-    restoreSelection();
-    document.execCommand(cmd, false, null);
+  // execCommand в WebView2 зависит от того, где фокус, и молча ничего не делает.
+  // Поэтому разметку правим сами: результат предсказуем и его видно в тестах.
+  function unwrap(node) {
+    const parent = node.parentNode;
+    while (node.firstChild) parent.insertBefore(node.firstChild, node);
+    parent.removeChild(node);
+    parent.normalize();
+  }
+
+  function toggleInline(el, tag) {
+    const range = selectionInBody(el);
+    if (!range || range.collapsed) return false;
+    const start = range.commonAncestorContainer;
+    const host = start.nodeType === 1 ? start : start.parentElement;
+    const inside = host && host.closest(tag);
+    if (inside && el.contains(inside)) {
+      unwrap(inside);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+    const frag = range.extractContents();
+    const wrap = document.createElement(tag);
+    wrap.appendChild(frag);
+    range.insertNode(wrap);
+    const after = document.createRange();
+    after.selectNodeContents(wrap);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(after);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  function insertTextAtCaret(text) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
 
   function wrapTask() {
@@ -151,9 +198,23 @@ const Editor = (() => {
 
   function applyLink(url, el) {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    el.focus();                       // без фокуса команда уйдёт в поле ввода, а не в текст
-    restoreSelection();
-    document.execCommand('createLink', false, url);
+    const range = savedRange;
+    if (!range || range.collapsed) return false;
+    el.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const frag = range.extractContents();
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.appendChild(frag);
+    range.insertNode(a);
+    const after = document.createRange();
+    after.selectNodeContents(a);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   }
 
   function bind(el, onChange) {
@@ -162,13 +223,14 @@ const Editor = (() => {
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
-        document.execCommand('insertText', false, '\t');
+        insertTextAtCaret('\t');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
         e.preventDefault();
         if (e.key === 'k') openLinkField();
-        else document.execCommand(e.key === 'b' ? 'bold' : 'italic', false, null);
+        else toggleInline(el, e.key === 'b' ? 'strong' : 'em');
       }
     });
 
@@ -177,7 +239,8 @@ const Editor = (() => {
       const text = (e.clipboardData || window.clipboardData).getData('text/plain');
       if (!text) return;
       e.preventDefault();
-      document.execCommand('insertText', false, text);
+      insertTextAtCaret(text);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     el.addEventListener('click', (e) => {
@@ -205,8 +268,8 @@ const Editor = (() => {
     });
 
     const bar = bubble();
-    bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('bold'); showBar(el); });
-    bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); exec('italic'); showBar(el); });
+    bar.querySelector('[data-cmd="bold"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'strong'); showBar(el); });
+    bar.querySelector('[data-cmd="italic"]').addEventListener('mousedown', (e) => { e.preventDefault(); toggleInline(el, 'em'); showBar(el); });
     bar.querySelector('[data-cmd="task"]').addEventListener('mousedown', (e) => { e.preventDefault(); wrapTask(); hideBar(); });
 
     const linkBtn = bar.querySelector('[data-cmd="link"]');
