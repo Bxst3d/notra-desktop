@@ -218,7 +218,7 @@ fn open_capture(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let _ = tauri::WebviewWindowBuilder::new(
+    let built = tauri::WebviewWindowBuilder::new(
         app,
         "capture",
         tauri::WebviewUrl::App("capture.html".into()),
@@ -233,17 +233,40 @@ fn open_capture(app: &AppHandle) {
     .min_inner_size(360.0, 120.0)
     .center()
     .build();
-    if let Some(w) = app.get_webview_window("capture") {
-        let _ = w.set_focus();
+    match built {
+        Ok(w) => {
+            let _ = w.set_focus();
+        }
+        Err(e) => log_line(app, &format!("capture window: {e}")),
     }
 }
 
-/// Registers the capture hotkey from the settings; a bad combination is ignored silently.
+/// Errors that would otherwise vanish: the release build has no console.
+fn log_line(app: &AppHandle, msg: &str) {
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("notra.log"))
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "{}", msg);
+    }
+}
+
+/// Registers the capture hotkey from the settings.
 pub fn apply_shortcuts(app: &AppHandle) {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
-    if let Some(combo) = settings::get().keys.get("capture") {
-        let _ = gs.register(combo.as_str());
+    let Some(combo) = settings::get().keys.get("capture").cloned() else {
+        log_line(app, "shortcut: no capture combination in settings");
+        return;
+    };
+    if let Err(e) = gs.register(combo.as_str()) {
+        log_line(app, &format!("shortcut: cannot register {combo}: {e}"));
     }
 }
 

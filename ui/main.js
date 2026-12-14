@@ -855,7 +855,7 @@ function comboOf(e) {
 function renderKeys() {
   const box = $('keys-list');
   if (!box) return;
-  if (!settings.keys) settings.keys = { ...DEFAULT_KEYS };
+  if (!settings.keys || !Object.keys(settings.keys).length) settings.keys = { ...DEFAULT_KEYS };
   box.innerHTML = '';
   for (const [action, label] of Object.entries(KEY_LABELS)) {
     const row = document.createElement('div');
@@ -938,7 +938,7 @@ async function saveSettings(patch) {
     $('settings-error').textContent = String(e);
     try {
       settings = await invoke('get_settings');
-    if (!settings.keys) settings.keys = { ...DEFAULT_KEYS };   // старый settings.json без полей // back to what is really stored
+    if (!settings.keys || !Object.keys(settings.keys).length) settings.keys = { ...DEFAULT_KEYS }; // back to what is really stored
       if (patch.theme) applyTheme(settings.theme);
     } catch (_) {}
   }

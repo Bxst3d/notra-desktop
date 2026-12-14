@@ -25,6 +25,7 @@ pub struct Settings {
     /// the close button hides the window instead of quitting
     pub close_to_tray: bool,
     /// action -> key combination, e.g. "delete" -> "Ctrl+Delete"
+    #[serde(default = "default_keys")]
     pub keys: std::collections::BTreeMap<String, String>,
 }
 
@@ -62,10 +63,13 @@ static PATH: OnceLock<PathBuf> = OnceLock::new();
 static CURRENT: OnceLock<Mutex<Settings>> = OnceLock::new();
 
 pub fn init(dir: PathBuf) {
-    let settings: Settings = std::fs::read(dir.join("settings.json"))
+    let mut settings: Settings = std::fs::read(dir.join("settings.json"))
         .ok()
         .and_then(|d| serde_json::from_slice(&d).ok())
         .unwrap_or_default();
+    if settings.keys.is_empty() {
+        settings.keys = default_keys();
+    }
     // keep the Run entry pointing at the exe that is actually used
     if settings.autostart {
         let _ = set_autostart(true);
@@ -130,6 +134,13 @@ fn set_autostart(on: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_settings_without_keys_get_default_shortcuts() {
+        let s: Settings = serde_json::from_str(r#"{"theme":"dark","confirm_close":true}"#).unwrap();
+        assert_eq!(s.keys.get("capture").map(String::as_str), Some("Ctrl+Alt+N"));
+        assert_eq!(s.keys.len(), 6);
+    }
 
     #[test]
     fn missing_fields_fall_back_to_defaults() {
