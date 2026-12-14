@@ -515,6 +515,30 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // повторное нажатие снимает формат, но панель и выделение остаются на месте
+    await p.evaluate(() => {
+      const el = document.getElementById('note-body');
+      el.focus();
+      const r = document.createRange();
+      r.selectNodeContents(el.firstChild);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="bold"]');
+    await p.waitForTimeout(200);
+    await p.click('#fmt-bar [data-cmd="bold"]');
+    await p.waitForTimeout(250);
+    const res = await p.evaluate(() => ({
+      on: document.getElementById('fmt-bar').classList.contains('on'),
+      bold: !!document.querySelector('#note-body strong'),
+      sel: getSelection().toString(),
+    }));
+    check('после снятия формата панель и выделение не пропадают', res.on && !res.bold && res.sel.length > 0, res);
+  });
+
+  await withPage(browser, async (p) => {
     // подчёркивание и курсив: та же механика, что у жирности
     await p.evaluate(() => {
       const el = document.getElementById('note-body');

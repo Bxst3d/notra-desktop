@@ -236,7 +236,18 @@ const Editor = (() => {
     const host = start.nodeType === 1 ? start : start.parentElement;
     const inside = host && host.closest(tag);
     if (inside && el.contains(inside)) {
+      // снимаем формат и возвращаем выделение: иначе оно схлопывается и панель прячется
+      const first = inside.firstChild;
+      const last = inside.lastChild;
       unwrap(inside);
+      if (first && last) {
+        const back = document.createRange();
+        back.setStartBefore(first);
+        back.setEndAfter(last);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(back);
+      }
       el.dispatchEvent(new Event('input', { bubbles: true }));
       return true;
     }
