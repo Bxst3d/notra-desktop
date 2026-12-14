@@ -29,7 +29,47 @@ const Editor = (() => {
     }
   }
 
+  // старые заметки могли сохранить задачу внутри задачи (или блок внутри текста задачи):
+  // поднимаем такие узлы на уровень выше, иначе строка выглядит сдвинутой
+  function flattenTasks(root) {
+    let guard = 0;
+    let nested = root.querySelector('.task .task');
+    while (nested && guard++ < 100) {
+      let outer = nested.parentElement;
+      while (outer && !(outer.classList && outer.classList.contains('task'))) outer = outer.parentElement;
+      if (!outer || outer === nested) break;
+      outer.after(nested);
+      nested = root.querySelector('.task .task');
+    }
+    for (const block of root.querySelectorAll('.task .txt > div')) {
+      const task = block.closest('.task');
+      if (task) task.after(block);
+    }
+  }
+
+  // в тексте задачи переносы строк из буфера превращались в пустые строки:
+  // кружок наверху, слово внизу, между ними полэкрана
+  function tidyTaskText(root) {
+    for (const txt of root.querySelectorAll('.task .txt')) {
+      for (const node of [...txt.childNodes]) {
+        if (node.nodeType === 3 && /\n/.test(node.nodeValue)) {
+          node.nodeValue = node.nodeValue.replace(/\s*\n\s*/g, ' ');
+        }
+      }
+      while (txt.firstChild && txt.firstChild.nodeName === 'BR') txt.firstChild.remove();
+      while (txt.lastChild && txt.lastChild.nodeName === 'BR') txt.lastChild.remove();
+      if (txt.firstChild && txt.firstChild.nodeType === 3) {
+        txt.firstChild.nodeValue = txt.firstChild.nodeValue.replace(/^\s+/, '');
+      }
+      if (txt.lastChild && txt.lastChild.nodeType === 3) {
+        txt.lastChild.nodeValue = txt.lastChild.nodeValue.replace(/\s+$/, '');
+      }
+    }
+  }
+
   function syncTasks(root) {
+    flattenTasks(root);
+    tidyTaskText(root);
     for (const box of root.querySelectorAll('.box')) box.innerHTML = '';
     for (const task of root.querySelectorAll('.task')) {
       // старые заметки могли сохранить два куска текста в одной задаче — склеиваем
@@ -213,6 +253,23 @@ const Editor = (() => {
     return box;
   }
 
+  // курсор в конец текста: иначе после перестройки он падает в начало блока
+  // и рисуется палкой у самого кружка
+  function caretToEnd(node) {
+    if (!node) return;
+    const range = document.createRange();
+    const last = node.lastChild;
+    if (last && last.nodeType === 3) range.setStart(last, last.length);
+    else {
+      range.selectNodeContents(node);
+      range.collapse(false);
+    }
+    range.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
   function toTask(block) {
     if (block.classList.contains('task')) return;
     const txt = document.createElement('span');
@@ -222,6 +279,7 @@ const Editor = (() => {
     block.classList.add('task');
     block.appendChild(makeBox());
     block.appendChild(txt);
+    caretToEnd(txt);
   }
 
   function untoTask(block) {
@@ -236,6 +294,7 @@ const Editor = (() => {
     block.classList.remove('task', 'done', 'multiline');
     block.removeAttribute('contenteditable');
     block.normalize();
+    caretToEnd(block);
   }
 
   // блоки редактора, которые пересекает выделение
@@ -364,9 +423,13 @@ const Editor = (() => {
 
     // вставка только чистым текстом: чужие стили и скрипты в заметку не попадают
     el.addEventListener('paste', (e) => {
-      const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      let text = (e.clipboardData || window.clipboardData).getData('text/plain');
       if (!text) return;
       e.preventDefault();
+      const inTask = (window.getSelection().anchorNode || {}).parentElement;
+      if (inTask && inTask.closest && inTask.closest('.txt')) {
+        text = text.replace(/\s*\n\s*/g, ' ');   // задача остаётся одной строкой
+      }
       insertTextAtCaret(text);
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });

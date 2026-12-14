@@ -373,6 +373,81 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // после превращения строки в задачу курсор стоит в конце текста, а не палкой у кружка
+    await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML = '<div>вфывыфв</div>';
+      const el = document.getElementById('note-body');
+      el.focus();
+      const r = document.createRange();
+      r.selectNodeContents(el.firstChild);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    await p.waitForTimeout(150);
+    await p.click('#fmt-bar [data-cmd="task"]');
+    await p.waitForTimeout(250);
+    const caret = await p.evaluate(() => {
+      const s = getSelection();
+      const n = s.anchorNode;
+      const host = n && (n.nodeType === 1 ? n : n.parentElement);
+      const txt = document.querySelector('#note-body .task .txt');
+      return {
+        host: host && host.className,
+        offset: s.anchorOffset,
+        length: n && n.textContent ? n.textContent.replace(/\u200b/g, '').length : -1,
+        inText: !!(txt && host && txt.contains(host)),
+      };
+    });
+    check('курсор после задачи стоит в конце текста', caret.inText && caret.offset === caret.length && caret.length > 0, caret);
+  });
+
+  await withPage(browser, async (p) => {
+    // переводы строк внутри текста задачи не должны раздувать её на полэкрана
+    const res = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = Editor.toHtml(
+        '<div class="task"><span class="box"></span><span class="txt">\n\n\n\n\nйуайвфв</span></div>'
+      );
+      const body = document.getElementById('note-body');
+      body.innerHTML = box.innerHTML;
+      const task = document.querySelector('#note-body .task');
+      return {
+        height: Math.round(task.getBoundingClientRect().height),
+        text: task.querySelector('.txt').textContent,
+      };
+    });
+    check('задача с переводами строк остаётся одной строкой', res.height < 40 && res.text === 'йуайвфв', res);
+  });
+
+  await withPage(browser, async (p) => {
+    // задача, сохранённая внутри задачи, при загрузке поднимается на уровень выше
+    const res = await p.evaluate(() => {
+      const nested =
+        '<div class="task"><span class="box"></span><span class="txt">я</span></div>' +
+        '<div class="task"><span class="box"></span><span class="txt">уцалцо<div class="task"><span class="box"></span><span class="txt">вложенная</span></div></span></div>';
+      const box = document.createElement('div');
+      box.innerHTML = Editor.toHtml(nested);
+      const body = document.getElementById('note-body');
+      body.innerHTML = box.innerHTML;
+      const circles = [...document.querySelectorAll('#note-body .task > .box')].map((b) =>
+        Math.round(b.getBoundingClientRect().left)
+      );
+      return {
+        nested: document.querySelectorAll('#note-body .task .task').length,
+        tasks: document.querySelectorAll('#note-body .task').length,
+        aligned: new Set(circles).size,
+        circles,
+      };
+    });
+    check(
+      'вложенная задача при загрузке становится обычной и всё выровнено',
+      res.nested === 0 && res.tasks === 3 && res.aligned === 1,
+      res
+    );
+  });
+
+  await withPage(browser, async (p) => {
     // две выделенные строки превращаются в две задачи и стоят ровно
     await p.evaluate(() => {
       document.getElementById('note-body').innerHTML = '<div>первая</div><div>вторая</div>';
