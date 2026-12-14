@@ -1007,7 +1007,7 @@ main {
   content: '';
   position: absolute;
   left: 0;
-  top: calc(50% - 1px);
+  top: calc(50% + 1px);
   height: 2px;
   width: 0%;
   border-radius: 1px;          /* скруглённые концы, как у штриха ручкой */
