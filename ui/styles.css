@@ -978,15 +978,16 @@ main {
   background-color: var(--accent-ghost, rgba(255, 255, 255, 0.06));
 }
 .note-body .task .box:active { background-color: var(--accent-faint, rgba(255, 255, 255, 0.12)); }
-/* заливка снизу вверх: прямоугольник поднимается внутри кружка и обрезается им */
-.note-body .task .box { overflow: hidden; }
+/* заливка снизу вверх: прямоугольник поднимается и перекрывает рамку целиком,
+   иначе по краю остаётся тёмная обводка */
+.note-body .task .box {
+  overflow: visible;
+  clip-path: circle(50% at 50% 50%);
+}
 .note-body .task .box::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 100%;
+  inset: -2px;
   background: var(--accent);
   transform: scaleY(0);
   transform-origin: bottom center;
