@@ -564,6 +564,34 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // каретку в саму задачу не пускаем: текст не может уйти перед кружком
+    await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML =
+        '<div class="task"><span class="box"></span><span class="txt">вфыв</span></div>';
+      const el = document.getElementById('note-body');
+      el.focus();
+      const task = el.querySelector('.task');
+      const r = document.createRange();
+      r.setStart(task, 0);
+      r.collapse(true);
+      const s = getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    });
+    await p.waitForTimeout(200);
+    await p.keyboard.type('X');
+    await p.waitForTimeout(200);
+    const res = await p.evaluate(() => {
+      const task = document.querySelector('#note-body .task');
+      return {
+        firstChild: task.firstChild && task.firstChild.className,
+        text: task.querySelector('.txt').textContent.replace(/\u200b/g, ''),
+      };
+    });
+    check('набор не уходит перед кружком', res.firstChild === 'box' && res.text === 'Xвфыв', res);
+  });
+
+  await withPage(browser, async (p) => {
     // вложенная задача чинится на месте: кружки выравниваются в одну колонку
     const res = await p.evaluate(() => {
       const body = document.getElementById('note-body');

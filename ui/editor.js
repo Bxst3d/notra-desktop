@@ -381,6 +381,28 @@ const Editor = (() => {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  // Каретка не должна стоять в самой задаче, мимо её текста: иначе набор уходит
+  // перед кружком. Если она оказалась там — заводим внутрь .txt.
+  function caretIntoText(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+    const node = sel.anchorNode;
+    const host = node && (node.nodeType === 1 ? node : node.parentElement);
+    if (!host || !host.closest) return;
+    const task = host.closest('.task');
+    if (!task || !el.contains(task)) return;
+    if (host.closest('.txt')) return;
+    const txt = task.querySelector('.txt');
+    if (!txt) return;
+    const range = document.createRange();
+    const box = task.querySelector('.box');
+    const beforeBox = box && (node === task || (node === box));
+    range.selectNodeContents(txt);
+    range.collapse(!!beforeBox);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
   // Enter в задаче: круг остаётся только за этой строкой, дальше обычный абзац
   function exitTask(task, txt) {
     const sel = window.getSelection();
@@ -437,6 +459,7 @@ const Editor = (() => {
     });
 
     el.addEventListener('keydown', (e) => {
+      caretIntoText(el);
       if (e.key === 'Enter' && !e.isComposing) {
         // у contenteditable цель события — сам редактор, поэтому ищем по каретке
         const sel = window.getSelection();
@@ -468,6 +491,7 @@ const Editor = (() => {
       let text = (e.clipboardData || window.clipboardData).getData('text/plain');
       if (!text) return;
       e.preventDefault();
+      caretIntoText(el);
       const inTask = (window.getSelection().anchorNode || {}).parentElement;
       if (inTask && inTask.closest && inTask.closest('.txt')) {
         text = text.replace(/\s*\n\s*/g, ' ');   // задача остаётся одной строкой
@@ -477,6 +501,7 @@ const Editor = (() => {
     });
 
     el.addEventListener('click', (e) => {
+      caretIntoText(el);
       // цель клика в contenteditable — сам редактор, ссылку ищем по точке нажатия
       let link = e.target.closest && e.target.closest('a[href]');
       if (!link && document.caretRangeFromPoint) {
@@ -519,8 +544,10 @@ const Editor = (() => {
     const active = () => document.activeElement;
     const keepForField = () => bar.contains(active());
     document.addEventListener('selectionchange', () => {
-      if (active() === el) showBar(el);
-      else if (!keepForField()) hideBar();
+      if (active() === el) {
+        caretIntoText(el);
+        showBar(el);
+      } else if (!keepForField()) hideBar();
     });
     // фокус уходит в поле ссылки — панель обязана остаться на месте
     el.addEventListener('blur', () => setTimeout(() => {
