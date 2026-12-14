@@ -451,7 +451,8 @@ async function withPage(browser, fn) {
       const body = document.getElementById('note-body');
       body.innerHTML =
         '<div class="task"><span class="box"></span><span class="txt">первая<div class="task"><span class="box"></span><span class="txt">вложенная</span></div></span></div><div>обычная</div>';
-      Editor.repair(body);
+      // чиним не прямым вызовом, а обычным событием ввода: проверяем, что починка подключена
+      body.dispatchEvent(new Event('input', { bubbles: true }));
       const circles = [...body.querySelectorAll('.task > .box')].map((b) => Math.round(b.getBoundingClientRect().left));
       return {
         nested: body.querySelectorAll('.txt .task, .txt .box, .txt > div').length,
