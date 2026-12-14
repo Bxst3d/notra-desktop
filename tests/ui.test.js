@@ -403,21 +403,26 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
-    // переводы строк внутри текста задачи не должны раздувать её на полэкрана
+    // мусор внутри задачи (пустые блоки, переносы, br) не должен растягивать строку
     const res = await p.evaluate(() => {
-      const box = document.createElement('div');
-      box.innerHTML = Editor.toHtml(
-        '<div class="task"><span class="box"></span><span class="txt">\n\n\n\n\nйуайвфв</span></div>'
-      );
+      const cases = [
+        '<div class="task"><span class="box"></span><span class="txt"><div><br></div><div><br></div>йуайвфв</span></div>',
+        '<div class="task"><span class="box"></span><span class="txt">йуайвфв</span><div><br></div><div><br></div></div>',
+        '<div class="task"><span class="box"></span><span class="txt"><br><br>йуайвфв</span></div>',
+        '<div class="task"><span class="box"></span><span class="txt">\n\n\nйуайвфв</span></div>',
+      ];
       const body = document.getElementById('note-body');
-      body.innerHTML = box.innerHTML;
-      const task = document.querySelector('#note-body .task');
-      return {
-        height: Math.round(task.getBoundingClientRect().height),
-        text: task.querySelector('.txt').textContent,
-      };
+      return cases.map((html) => {
+        body.innerHTML = Editor.toHtml(html);
+        const task = document.querySelector('#note-body .task');
+        return {
+          height: Math.round(task.getBoundingClientRect().height),
+          text: task.querySelector('.txt').textContent,
+        };
+      });
     });
-    check('задача с переводами строк остаётся одной строкой', res.height < 40 && res.text === 'йуайвфв', res);
+    const ok = res.every((r) => r.height < 40 && r.text === 'йуайвфв');
+    check('мусор в задаче схлопывается в одну строку', ok, res);
   });
 
   await withPage(browser, async (p) => {

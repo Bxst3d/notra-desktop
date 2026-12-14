@@ -959,13 +959,13 @@ main {
 .note-body .task {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
 .note-body .task .box {
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  margin-top: 4px;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
   border-radius: 50%;
   border: 2px solid var(--text-3);
   cursor: pointer;

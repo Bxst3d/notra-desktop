@@ -47,29 +47,42 @@ const Editor = (() => {
     }
   }
 
-  // в тексте задачи переносы строк из буфера превращались в пустые строки:
-  // кружок наверху, слово внизу, между ними полэкрана
-  function tidyTaskText(root) {
-    for (const txt of root.querySelectorAll('.task .txt')) {
+  // Задача всегда пересобирается из чистого содержимого: в старых заметках внутри
+  // могли остаться пустые блоки, переносы и вложенные задачи — всё это растягивало строку.
+  function rebuildTasks(root) {
+    const INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'A', 'SPAN']);
+    for (const task of [...root.querySelectorAll('.task')]) {
+      const txt = task.querySelector('.txt');
+      if (!txt) continue;
+      const clean = document.createElement('span');
+      clean.className = 'txt';
       for (const node of [...txt.childNodes]) {
-        if (node.nodeType === 3 && /\n/.test(node.nodeValue)) {
-          node.nodeValue = node.nodeValue.replace(/\s*\n\s*/g, ' ');
+        if (node.nodeType === 3) {
+          const text = node.nodeValue.replace(/\s*\n\s*/g, ' ');
+          if (text) clean.appendChild(document.createTextNode(text));
+        } else if (node.nodeType === 1 && INLINE.has(node.tagName)) {
+          clean.appendChild(node.cloneNode(true));
         }
       }
-      while (txt.firstChild && txt.firstChild.nodeName === 'BR') txt.firstChild.remove();
-      while (txt.lastChild && txt.lastChild.nodeName === 'BR') txt.lastChild.remove();
-      if (txt.firstChild && txt.firstChild.nodeType === 3) {
-        txt.firstChild.nodeValue = txt.firstChild.nodeValue.replace(/^\s+/, '');
-      }
-      if (txt.lastChild && txt.lastChild.nodeType === 3) {
-        txt.lastChild.nodeValue = txt.lastChild.nodeValue.replace(/\s+$/, '');
-      }
+      const trim = (node, edge) => {
+        if (node && node.nodeType === 3) {
+          node.nodeValue = edge === 'start' ? node.nodeValue.replace(/^\s+/, '') : node.nodeValue.replace(/\s+$/, '');
+        }
+      };
+      trim(clean.firstChild, 'start');
+      trim(clean.lastChild, 'end');
+      const done = task.classList.contains('done');
+      task.textContent = '';
+      task.appendChild(makeBox());
+      task.appendChild(clean);
+      task.classList.toggle('done', done);
+      setTaskEditable(task, !done);
     }
   }
 
   function syncTasks(root) {
     flattenTasks(root);
-    tidyTaskText(root);
+    rebuildTasks(root);
     for (const box of root.querySelectorAll('.box')) box.innerHTML = '';
     for (const task of root.querySelectorAll('.task')) {
       // старые заметки могли сохранить два куска текста в одной задаче — склеиваем
