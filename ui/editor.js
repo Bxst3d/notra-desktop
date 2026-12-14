@@ -87,6 +87,14 @@ const Editor = (() => {
     }
   }
 
+  // Во время работы браузер иногда вставляет блок внутрь текста задачи (например, по Enter
+  // в момент, когда обработчик не сработал). Такая задача выглядит сдвинутой, поэтому чиним сразу.
+  function repairStructure(el) {
+    if (!el.querySelector('.txt > div, .txt .task, .txt > .box')) return;
+    flattenTasks(el);
+    rebuildTasks(el);
+  }
+
   function syncTasks(root) {
     flattenTasks(root);
     rebuildTasks(root);
@@ -301,8 +309,9 @@ const Editor = (() => {
     sel.addRange(range);
   }
 
-  function toTask(block) {
+  function toTask(block, el) {
     if (block.classList.contains('task')) return;
+    if (block.parentElement !== el) return;   // вложенный блок задачей не делаем
     if (!block.textContent.replace(/\u200b/g, '').trim()) return;   // пустой строке кружок не положен
     const txt = document.createElement('span');
     txt.className = 'txt';
@@ -356,7 +365,8 @@ const Editor = (() => {
     let blocks = selectedBlocks(el, range);
 
     if (!blocks.length) {
-      // текст лежит прямо в редакторе, без блока: оборачиваем
+      // каретка между блоками: ничего не трогаем, иначе весь текст станет одной задачей
+      if (el.children.length) return;
       const div = document.createElement('div');
       while (el.firstChild) div.appendChild(el.firstChild);
       el.appendChild(div);
@@ -366,7 +376,7 @@ const Editor = (() => {
     const allTasks = blocks.every((b) => b.classList.contains('task'));
     for (const b of blocks) {
       if (allTasks) untoTask(b);
-      else toTask(b);
+      else toTask(b, el);
     }
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -421,6 +431,7 @@ const Editor = (() => {
 
   function bind(el, onChange) {
     el.addEventListener('input', () => {
+      repairStructure(el);
       refreshStrike(el);
       onChange();
     });
@@ -554,5 +565,5 @@ const Editor = (() => {
     setTimeout(() => field.focus(), 0);
   }
 
-  return { toHtml, plain, read: (el) => sanitize(el.innerHTML).replace(/\u200b/g, ''), bind, sanitize, refresh: refreshStrike };
+  return { toHtml, plain, read: (el) => sanitize(el.innerHTML).replace(/\u200b/g, ''), bind, sanitize, refresh: refreshStrike, repair: repairStructure };
 })();

@@ -446,6 +446,27 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // вложенная задача чинится на месте: кружки выравниваются в одну колонку
+    const res = await p.evaluate(() => {
+      const body = document.getElementById('note-body');
+      body.innerHTML =
+        '<div class="task"><span class="box"></span><span class="txt">первая<div class="task"><span class="box"></span><span class="txt">вложенная</span></div></span></div><div>обычная</div>';
+      Editor.repair(body);
+      const circles = [...body.querySelectorAll('.task > .box')].map((b) => Math.round(b.getBoundingClientRect().left));
+      return {
+        nested: body.querySelectorAll('.txt .task, .txt .box, .txt > div').length,
+        tasks: body.querySelectorAll('.task').length,
+        aligned: new Set(circles).size,
+      };
+    });
+    check(
+      'вложенная задача разбирается и кружки выравниваются',
+      res.nested === 0 && res.tasks === 2 && res.aligned === 1,
+      res
+    );
+  });
+
+  await withPage(browser, async (p) => {
     // пустая задача не создаётся и не отмечается
     const res = await p.evaluate(() => {
       const box = document.createElement('div');
