@@ -53,7 +53,10 @@ const Editor = (() => {
     const INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'A', 'SPAN']);
     for (const task of [...root.querySelectorAll('.task')]) {
       const txt = task.querySelector('.txt');
-      if (!txt) continue;
+      if (!txt) {
+        task.remove();
+        continue;
+      }
       const clean = document.createElement('span');
       clean.className = 'txt';
       for (const node of [...txt.childNodes]) {
@@ -71,6 +74,10 @@ const Editor = (() => {
       };
       trim(clean.firstChild, 'start');
       trim(clean.lastChild, 'end');
+      if (!clean.textContent.replace(/\u200b/g, '').trim()) {
+        task.remove();          // пустая задача без текста не нужна
+        continue;
+      }
       const done = task.classList.contains('done');
       task.textContent = '';
       task.appendChild(makeBox());
@@ -285,6 +292,7 @@ const Editor = (() => {
 
   function toTask(block) {
     if (block.classList.contains('task')) return;
+    if (!block.textContent.replace(/\u200b/g, '').trim()) return;   // пустой строке кружок не положен
     const txt = document.createElement('span');
     txt.className = 'txt';
     while (block.firstChild) txt.appendChild(block.firstChild);
@@ -467,6 +475,8 @@ const Editor = (() => {
       if (!box) return;
       const task = box.closest('.task');
       if (!task) return;
+      const txtEl = task.querySelector('.txt');
+      if (!txtEl || !txtEl.textContent.replace(/\u200b/g, '').trim()) return;  // нечего отмечать
       const done = task.classList.toggle('done');
       setTaskEditable(task, !done);
       refreshStrike(el);

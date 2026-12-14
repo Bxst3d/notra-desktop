@@ -403,6 +403,28 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // пустая задача не создаётся и не отмечается
+    const res = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = Editor.toHtml(
+        '<div class="task"><span class="box"></span><span class="txt"></span></div><div>обычная строка</div>'
+      );
+      return { html: box.innerHTML, tasks: box.querySelectorAll('.task').length };
+    });
+    check('пустая задача при загрузке выбрасывается', res.tasks === 0 && res.html.includes('обычная строка'), res);
+
+    // попытка отметить задачу без текста ничего не делает
+    const tick = await p.evaluate(() => {
+      document.getElementById('note-body').innerHTML =
+        '<div class="task"><span class="box"></span><span class="txt"> </span></div>';
+      const task = document.querySelector('#note-body .task');
+      task.querySelector('.box').click();
+      return task.classList.contains('done');
+    });
+    check('кружок без текста не заполняется', tick === false, { done: tick });
+  });
+
+  await withPage(browser, async (p) => {
     // мусор внутри задачи (пустые блоки, переносы, br) не должен растягивать строку
     const res = await p.evaluate(() => {
       const cases = [
