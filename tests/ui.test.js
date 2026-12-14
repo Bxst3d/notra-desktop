@@ -98,6 +98,53 @@ function check(name, pass, detail) {
   results.push({ name, pass: !!pass, detail });
 }
 
+const CAPTURE_UI = UI.replace(/index\.html$/, 'capture.html');
+
+// Заглушка окна захвата: запоминаем, что ушло в quick_note и сколько раз окно пряталось.
+function stubCapture() {
+  window.__saved = [];
+  window.__hidden = 0;
+  window.__fail = false;
+  window.__TAURI__ = {
+    core: {
+      invoke: async (cmd, args) => {
+        if (cmd === 'quick_note') {
+          if (window.__fail) throw new Error('disk');
+          window.__saved.push(args.body);
+          return null;
+        }
+        return null;
+      },
+    },
+    window: {
+      getCurrentWindow: () => ({
+        hide: async () => {
+          window.__hidden += 1;
+        },
+        show: async () => {},
+        setFocus: async () => {},
+      }),
+    },
+    event: { listen: async () => () => {} },
+    app: { getVersion: async () => '1.6.0' },
+  };
+}
+
+async function withCapture(browser, fn) {
+  const page = await browser.newPage({ viewport: { width: 520, height: 186 } });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(stubCapture);
+  await page.goto(CAPTURE_UI);
+  await page.waitForTimeout(120);
+  try {
+    await fn(page, errors);
+  } finally {
+    await page.close();
+  }
+}
+
 async function withPage(browser, fn) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   page.setDefaultTimeout(5000);   // сломанное приложение должно падать быстро, а не через 30 секунд
@@ -153,6 +200,77 @@ async function withPage(browser, fn) {
     const section = await p.locator('.list-section').first().textContent().catch(() => '');
     const pinned = await p.evaluate(() => window.__state.notes.find((n) => n.id === '1').pinned);
     check('закреп уводит заметку в раздел Pinned', pinned === true && section === 'Pinned', { pinned, section });
+  });
+
+  await withCapture(browser, async (p) => {
+    // поле в фокусе сразу, Enter сохраняет обрезанный текст и прячет окно
+    const focused = await p.evaluate(() => document.activeElement && document.activeElement.id);
+    await p.fill('#cap', '  купить кофе  ');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(200);
+    const res = await p.evaluate(() => ({ saved: window.__saved, hidden: window.__hidden, text: document.getElementById('cap').value }));
+    check(
+      'захват: фокус в поле, Enter сохраняет и прячет',
+      focused === 'cap' && res.saved.length === 1 && res.saved[0] === 'купить кофе' && res.hidden === 1 && res.text === '',
+      { focused, res }
+    );
+  });
+
+  await withCapture(browser, async (p) => {
+    // пустое поле ничего не создаёт, но окно закрывается
+    await p.fill('#cap', '   ');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(200);
+    const res = await p.evaluate(() => ({ saved: window.__saved.length, hidden: window.__hidden }));
+    check('захват: пустое поле не создаёт заметку', res.saved === 0 && res.hidden === 1, res);
+  });
+
+  await withCapture(browser, async (p) => {
+    // Esc закрывает и очищает, Shift+Enter переносит строку вместо сохранения
+    await p.fill('#cap', 'черновик');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    const esc = await p.evaluate(() => ({ saved: window.__saved.length, hidden: window.__hidden, text: document.getElementById('cap').value }));
+
+    await p.fill('#cap', 'первая');
+    await p.keyboard.press('Shift+Enter');
+    await p.keyboard.type('вторая');
+    await p.waitForTimeout(150);
+    const shift = await p.evaluate(() => ({ saved: window.__saved.length, text: document.getElementById('cap').value }));
+    check(
+      'захват: Esc закрывает, Shift+Enter переносит строку',
+      esc.saved === 0 && esc.hidden === 1 && esc.text === '' && shift.saved === 0 && shift.text === 'первая\nвторая',
+      { esc, shift }
+    );
+  });
+
+  await withCapture(browser, async (p) => {
+    // сбой записи не теряет текст и не закрывает окно
+    await p.evaluate(() => {
+      window.__fail = true;
+    });
+    await p.fill('#cap', 'важное');
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(200);
+    const res = await p.evaluate(() => ({
+      hidden: window.__hidden,
+      text: document.getElementById('cap').value,
+      hint: document.getElementById('cap-hint').textContent,
+    }));
+    check('захват: при сбое текст остаётся, окно открыто', res.hidden === 0 && res.text === 'важное' && /Could not save/.test(res.hint), res);
+  });
+
+  await withCapture(browser, async (p) => {
+    // крестик закрывает, системное меню подавлено
+    const menuPrevented = await p.evaluate(() => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      document.getElementById('cap').dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    await p.click('#cap-close');
+    await p.waitForTimeout(150);
+    const hidden = await p.evaluate(() => window.__hidden);
+    check('захват: крестик закрывает, системного меню нет', menuPrevented && hidden === 1, { menuPrevented, hidden });
   });
 
   await withPage(browser, async (p) => {

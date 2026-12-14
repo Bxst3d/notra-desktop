@@ -1187,6 +1187,7 @@ main {
 /* ---------- окно быстрого захвата ---------- */
 
 .capture-body {
+  position: relative;
   margin: 0;
   height: 100vh;
   box-sizing: border-box;
@@ -1200,9 +1201,34 @@ main {
   overflow: hidden;
 }
 .capture-drag {
-  height: 10px;
-  margin: -8px -16px 0;
+  height: 18px;
+  margin: -12px -16px 0;
   flex: none;
+  cursor: default;
+}
+.capture-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s;
+}
+.capture-close:hover { background: var(--menu-hover); color: var(--text); }
+.capture-close svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 .capture-input {
   flex: 1;

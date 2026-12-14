@@ -159,13 +159,11 @@ fn restore_note(store: State<'_, Mutex<Store>>, note: Note) -> Vec<Note> {
 }
 
 /// A note from the quick capture window: no title, always plain text.
-#[tauri::command]
-fn quick_note(app: AppHandle, store: State<'_, Mutex<Store>>, body: String) -> Option<Note> {
+fn push_quick_note(notes: &mut Vec<Note>, body: &str) -> Option<Note> {
     let body = body.trim().to_string();
     if body.is_empty() {
         return None;
     }
-    let mut st = store.lock().unwrap();
     let now = Store::now();
     let note = Note {
         id: Store::new_id(),
@@ -175,7 +173,14 @@ fn quick_note(app: AppHandle, store: State<'_, Mutex<Store>>, body: String) -> O
         updated: now,
         pinned: false,
     };
-    st.notes.insert(0, note.clone());
+    notes.insert(0, note.clone());
+    Some(note)
+}
+
+#[tauri::command]
+fn quick_note(app: AppHandle, store: State<'_, Mutex<Store>>, body: String) -> Option<Note> {
+    let mut st = store.lock().unwrap();
+    let note = push_quick_note(&mut st.notes, &body)?;
     st.save();
     let _ = app.emit("notes:changed", ());
     Some(note)
@@ -228,6 +233,9 @@ fn open_capture(app: &AppHandle) {
     .min_inner_size(360.0, 120.0)
     .center()
     .build();
+    if let Some(w) = app.get_webview_window("capture") {
+        let _ = w.set_focus();
+    }
 }
 
 /// Registers the capture hotkey from the settings; a bad combination is ignored silently.
@@ -432,6 +440,24 @@ mod tests {
 
     const NOTE: &str =
         r#"{"id":"1","title":"a","body":"","created":0,"updated":0,"pinned":false}"#;
+
+    #[test]
+    fn quick_note_trims_and_goes_first() {
+        let mut notes = vec![serde_json::from_str::<Note>(NOTE).unwrap()];
+        let made = push_quick_note(&mut notes, "  купить кофе  ").unwrap();
+        assert_eq!(made.body, "купить кофе");
+        assert_eq!(made.title, "");
+        assert_eq!(notes.len(), 2);
+        assert_eq!(notes[0].id, made.id);
+    }
+
+    #[test]
+    fn quick_note_ignores_empty_text() {
+        let mut notes = Vec::new();
+        assert!(push_quick_note(&mut notes, "   ").is_none());
+        assert!(push_quick_note(&mut notes, "").is_none());
+        assert!(notes.is_empty());
+    }
 
     fn scratch() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("tasks-store-{}", Store::new_id()));
