@@ -205,6 +205,14 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// Tray actions call the page directly: an event can be missed while the window is hidden,
+/// an eval always lands in the loaded page.
+fn call_page(app: &AppHandle, js: &str) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(js);
+    }
+}
+
 fn hide_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
@@ -364,7 +372,7 @@ fn main() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "new" => {
                         show_main(app);
-                        let _ = app.emit("tray:new", ());
+                        call_page(app, "window.__tray && window.__tray('new')");
                     }
                     "toggle" => {
                         if app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
@@ -376,7 +384,7 @@ fn main() {
                     "capture" => open_capture(app),
                     "settings" => {
                         show_main(app);
-                        let _ = app.emit("tray:settings", ());
+                        call_page(app, "window.__tray && window.__tray('settings')");
                     }
                     "quit" => app.exit(0),
                     _ => {}

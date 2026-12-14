@@ -1291,6 +1291,12 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* tray and the quick capture window live outside this page: they talk through events */
+// трей зовёт это напрямую, событиями окно может не поймать
+window.__tray = (what) => {
+  if (what === 'new') newNote();
+  else if (what === 'settings') openSettings();
+};
+
 async function listenExternal() {
   const ev = window.__TAURI__ && window.__TAURI__.event;
   if (!ev || !ev.listen) return;
