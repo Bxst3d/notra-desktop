@@ -435,8 +435,7 @@ const Editor = (() => {
         const task = txt ? txt.closest('.task') : null;
         if (task) {
           e.preventDefault();
-          if (e.shiftKey) insertLineBreak(txt);
-          else exitTask(task, txt);
+          exitTask(task, txt);   // и Shift+Enter тоже: задача всегда одна строка
           return;
         }
       }
@@ -544,21 +543,6 @@ const Editor = (() => {
         el.focus();
       }
     });
-  }
-
-  function insertLineBreak(txt) {
-    const sel = window.getSelection();
-    if (!sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    range.deleteContents();
-    const br = document.createElement('br');
-    range.insertNode(br);
-    const after = document.createRange();
-    after.setStartAfter(br);
-    after.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(after);
-    txt.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function openLinkField() {

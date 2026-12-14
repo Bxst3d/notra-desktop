@@ -20,7 +20,7 @@ function stub() {
       { id: '1', title: 'Groceries', body: 'milk, bread', created: 1765500000000, updated: 1765500000000, pinned: false },
       { id: '2', title: 'Ideas', body: 'rewrite the search', created: 1765490000000, updated: 1765490000000, pinned: false },
     ],
-    settings: { theme: 'dark', confirm_close: true, autostart: false, proxy: '' },
+    settings: { theme: 'dark', confirm_close: true, autostart: false, proxy: '', close_to_tray: false, keys: { new: 'Ctrl+N', search: 'Ctrl+F', pin: 'Ctrl+P', delete: 'Ctrl+Delete', settings: 'Ctrl+,', capture: 'Ctrl+Alt+N' } },
     calls: [],
     seq: 2,
   });
@@ -55,6 +55,11 @@ function stub() {
           case 'delete_note':
             S.notes = S.notes.filter((x) => x.id !== args.id);
             return null;
+          case 'restore_note': {
+            const n = args.note;
+            if (!S.notes.some((x) => x.id === n.id)) S.notes.push(n);
+            return copy(S.notes);
+          }
           case 'toggle_pin': {
             const n = S.notes.find((x) => x.id === args.id);
             if (n) n.pinned = !n.pinned;
@@ -151,19 +156,57 @@ async function withPage(browser, fn) {
   });
 
   await withPage(browser, async (p) => {
+    // удаление сразу, без диалога, с плашкой и отменой
+    const before = await p.locator('.note-item').count();
     await p.click('#btn-delete');
-    const dialogOpen = await p.evaluate(() => !document.getElementById('modal-overlay').hidden);
-    await p.click('#dlg-cancel');
-    const afterCancel = await p.locator('.note-item').count();
-    await p.click('#btn-delete');
-    await p.click('#dlg-confirm');
-    await p.waitForTimeout(150);
-    const afterDelete = await p.locator('.note-item').count();
-    check('удаление спрашивает и отменяется', dialogOpen === true && afterCancel === 2 && afterDelete === 1, {
-      dialogOpen,
-      afterCancel,
-      afterDelete,
+    await p.waitForTimeout(250);
+    const gone = await p.locator('.note-item').count();
+    const toastOn = await p.evaluate(() => {
+      const t = document.getElementById('toast');
+      return !t.hidden && t.classList.contains('on');
     });
+    const dialogGone = await p.evaluate(() => document.getElementById('modal-overlay').hidden);
+    await p.click('#toast-undo');
+    await p.waitForTimeout(300);
+    const back = await p.locator('.note-item').count();
+    check(
+      'удаление сразу и отменяется плашкой',
+      before === 2 && gone === 1 && toastOn && dialogGone && back === 2,
+      { before, gone, toastOn, dialogGone, back }
+    );
+  });
+
+  await withPage(browser, async (p) => {
+    // сочетание из настроек реально удаляет заметку
+    await p.evaluate(() => {
+      document.getElementById('note-body').focus();
+    });
+    await p.keyboard.press('Control+Delete');
+    await p.waitForTimeout(250);
+    const gone = await p.locator('.note-item').count();
+    check('Ctrl+Delete удаляет заметку', gone === 1, { gone });
+  });
+
+  await withPage(browser, async (p) => {
+    // вкладка сочетаний: строки подписаны, смена сохраняется
+    await p.click('#btn-settings');
+    await p.waitForTimeout(200);
+    const rows = await p.evaluate(() =>
+      [...document.querySelectorAll('#keys-list .key-row')].map((r) => r.querySelector('.set-label').textContent)
+    );
+    const before = await p.evaluate(() => document.querySelector('#keys-list .key-chip').textContent);
+    await p.click('#keys-list .key-chip');
+    await p.keyboard.press('Control+Shift+J');
+    await p.waitForTimeout(250);
+    const after = await p.evaluate(() => ({
+      chip: document.querySelector('#keys-list .key-chip').textContent,
+      saved: window.__state.settings.keys.new,
+    }));
+    check(
+      'сочетания подписаны и меняются',
+      rows.length === 6 && before === 'Ctrl+N' && after.chip === 'Ctrl+Shift+J' && after.saved === 'Ctrl+Shift+J',
+      { rows, before, after }
+    );
   });
 
   await withPage(browser, async (p) => {

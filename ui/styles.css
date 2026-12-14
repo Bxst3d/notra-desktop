@@ -1120,6 +1120,108 @@ main {
 .fmt-bar.link .fmt-btn { display: none; }
 .fmt-bar.link .fmt-link { display: block; }
 
+
+/* ---------- плашка «удалено» ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
+  background: var(--menu-bg);
+  box-shadow:
+    0 16px 40px var(--shadow-menu),
+    inset 0 1px 0 var(--edge-hi-strong);
+  opacity: 0;
+  transform: translate(-50%, 14px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.toast-text {
+  font: 400 13px var(--font);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.toast-action {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: 500 13px var(--font);
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s, transform 0.18s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.toast-action:hover { background: var(--menu-hover); }
+.toast-action:active { transform: scale(0.94); }
+
+/* ---------- сочетания клавиш в настройках ---------- */
+
+.key-row { padding: 0; }
+.key-chip {
+  min-width: 96px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--secondary);
+  color: var(--text-2);
+  font: 400 12px var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s;
+}
+.key-chip:hover { background: var(--menu-hover); color: var(--text); }
+.key-chip.capturing { color: var(--accent); }
+
+
+/* ---------- окно быстрого захвата ---------- */
+
+.capture-body {
+  margin: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  background: var(--bg, #16120f);
+  border-radius: 14px;
+  border: 1px solid var(--edge, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+}
+.capture-drag {
+  height: 10px;
+  margin: -8px -16px 0;
+  flex: none;
+}
+.capture-input {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: 400 15px/1.5 var(--font);
+  caret-color: var(--accent-strong);
+}
+.capture-input::placeholder { color: var(--text-3); }
+.capture-hint {
+  flex: none;
+  font: 400 11px var(--font);
+  color: var(--text-3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

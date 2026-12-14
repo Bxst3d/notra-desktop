@@ -1,7 +1,10 @@
 {
   "identifier": "default",
   "description": "Window controls and IPC for the main window",
-  "windows": ["main"],
+  "windows": [
+    "main",
+    "capture"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",
@@ -16,6 +19,7 @@
     "core:window:allow-set-theme",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
-    "opener:default"
+    "opener:default",
+    "global-shortcut:default"
   ]
 }

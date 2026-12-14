@@ -6,7 +6,10 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{Manager, State};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 mod fsutil;
 mod secret;
@@ -144,11 +147,141 @@ fn delete_note(store: State<'_, Mutex<Store>>, id: String) {
     st.save();
 }
 
+/// Puts a deleted note back where it was: the id is kept, so nothing else changes.
+#[tauri::command]
+fn restore_note(store: State<'_, Mutex<Store>>, note: Note) -> Vec<Note> {
+    let mut st = store.lock().unwrap();
+    if !st.notes.iter().any(|n| n.id == note.id) {
+        st.notes.push(note);
+        st.save();
+    }
+    st.notes.clone()
+}
+
+/// A note from the quick capture window: no title, always plain text.
+#[tauri::command]
+fn quick_note(app: AppHandle, store: State<'_, Mutex<Store>>, body: String) -> Option<Note> {
+    let body = body.trim().to_string();
+    if body.is_empty() {
+        return None;
+    }
+    let mut st = store.lock().unwrap();
+    let now = Store::now();
+    let note = Note {
+        id: Store::new_id(),
+        title: String::new(),
+        body,
+        created: now,
+        updated: now,
+        pinned: false,
+    };
+    st.notes.insert(0, note.clone());
+    st.save();
+    let _ = app.emit("notes:changed", ());
+    Some(note)
+}
+
+#[tauri::command]
+fn open_backups(app: AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("backups");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::process::Command::new("explorer")
+        .arg(dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+fn hide_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+}
+
+/// The quick capture window: one small always-on-top field, built on the same page.
+fn open_capture(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("capture") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = tauri::WebviewWindowBuilder::new(
+        app,
+        "capture",
+        tauri::WebviewUrl::App("capture.html".into()),
+    )
+    .title("notra")
+    .inner_size(520.0, 186.0)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .center()
+    .build();
+}
+
+/// Registers the capture hotkey from the settings; a bad combination is ignored silently.
+pub fn apply_shortcuts(app: &AppHandle) {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    if let Some(combo) = settings::get().keys.get("capture") {
+        let _ = gs.register(combo.as_str());
+    }
+}
+
+fn make_backup(dir: &Path) -> std::io::Result<()> {
+    let src = dir.join("notes.json");
+    let Ok(data) = fs::read(&src) else {
+        return Ok(());
+    };
+    let bdir = dir.join("backups");
+    fs::create_dir_all(&bdir)?;
+    let dst = bdir.join(format!("notes-{}.json", fsutil::today()));
+    if fs::read(&dst).map(|old| old == data).unwrap_or(false) {
+        return Ok(());
+    }
+    fsutil::write_atomic(&dst, &data)?;
+    // keep the newest thirty
+    let mut files: Vec<PathBuf> = fs::read_dir(&bdir)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with("notes-") && n.ends_with(".json"))
+                .unwrap_or(false)
+        })
+        .collect();
+    files.sort();
+    while files.len() > 30 {
+        let old = files.remove(0);
+        let _ = fs::remove_file(old);
+    }
+    Ok(())
+}
+
 // Env-gated UI-state hooks for headless visual checks: TASKS_UITEST=menu|dialog
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        open_capture(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             // TASKS_DATA_DIR points the app at another data folder (demo screenshots, support)
             let dir = match std::env::var_os("TASKS_DATA_DIR") {
@@ -174,6 +307,70 @@ fn main() {
             settings::init(dir.clone());
             telegram::init(dir.clone());
 
+            let handle = app.handle().clone();
+            let backup_dir = dir.clone();
+            std::thread::spawn(move || loop {
+                let _ = make_backup(&backup_dir);
+                std::thread::sleep(std::time::Duration::from_secs(24 * 60 * 60));
+            });
+
+            let new_i = MenuItem::with_id(app, "new", "New note", true, None::<&str>)?;
+            let toggle_i = MenuItem::with_id(app, "toggle", "Hide", true, None::<&str>)?;
+            let capture_i = MenuItem::with_id(app, "capture", "Quick capture", true, None::<&str>)?;
+            let settings_i = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let sep = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(
+                app,
+                &[&new_i, &toggle_i, &capture_i, &settings_i, &sep, &quit_i],
+            )?;
+            TrayIconBuilder::with_id("tray")
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("notra")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "new" => {
+                        show_main(app);
+                        let _ = app.emit("tray:new", ());
+                    }
+                    "toggle" => {
+                        if app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
+                            hide_main(app);
+                        } else {
+                            show_main(app);
+                        }
+                    }
+                    "capture" => open_capture(app),
+                    "settings" => {
+                        show_main(app);
+                        let _ = app.emit("tray:settings", ());
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        let visible = app
+                            .get_webview_window("main")
+                            .map(|w| w.is_visible().unwrap_or(false))
+                            .unwrap_or(false);
+                        if visible {
+                            hide_main(app);
+                        } else {
+                            show_main(app);
+                        }
+                    }
+                })
+                .build(app)?;
+            apply_shortcuts(&handle);
+
             if let Ok(mode) = std::env::var("TASKS_UITEST") {
                 let window = app.get_webview_window("main").unwrap();
                 std::thread::spawn(move || {
@@ -195,6 +392,9 @@ fn main() {
             save_note,
             toggle_pin,
             delete_note,
+            restore_note,
+            quick_note,
+            open_backups,
             settings::get_settings,
             settings::set_settings,
             telegram::tg_status,
@@ -207,6 +407,14 @@ fn main() {
             telegram::tg_hide,
             telegram::tg_disconnect
         ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && settings::get().close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("failed to build notes app")
         .run(|_, event| {

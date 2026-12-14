@@ -354,6 +354,8 @@ async function doDelete() {
   clearTimeout(saveTimer);
   dirty = false;
   const removed = currentId;
+  const gone = noteById(removed);
+  const copy = gone ? JSON.parse(JSON.stringify(gone)) : null;
   await invoke('delete_note', { id: removed });
   notes = notes.filter((n) => n.id !== removed);
   currentId = null;
@@ -365,23 +367,59 @@ async function doDelete() {
     updateButtons();
     renderList();
   }
+  if (copy) showToast(copy);
 }
+
+/* ---------- плашка «удалено» ---------- */
+
+let undoNote = null;
+let toastTimer = 0;
+const TOAST_MS = 6000;
+
+function showToast(note) {
+  undoNote = note;
+  const toast = $('toast');
+  $('toast-text').textContent = 'Note deleted';
+  toast.hidden = false;
+  requestAnimationFrame(() => toast.classList.add('on'));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, TOAST_MS);
+}
+
+function hideToast() {
+  const toast = $('toast');
+  toast.classList.remove('on');
+  clearTimeout(toastTimer);
+  setTimeout(() => {
+    if (!toast.classList.contains('on')) toast.hidden = true;
+  }, 240);
+  undoNote = null;
+}
+
+async function undoDelete() {
+  const note = undoNote;
+  hideToast();
+  if (!note) return;
+  notes = await invoke('restore_note', { note });
+  renderList();
+  selectNote(note.id);
+}
+
+$('toast-undo').addEventListener('click', undoDelete);
+$('toast').addEventListener('pointerenter', () => clearTimeout(toastTimer));
+$('toast').addEventListener('pointerleave', () => {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 2500);
+});
 
 /* ---------- delete confirmation ---------- */
 
 let pendingDeleteId = null;
 
 function confirmDelete() {
-  const n = currentId ? noteById(currentId) : null;
-  if (!n) return;
-  pendingDeleteId = n.id;
-  const title = n.title.trim();
-  $('dlg-text').textContent = title
-    ? t('dlg.delete.text', { title })
-    : t('dlg.delete.text.plain');
+  // подтверждение больше не нужно: удаление обратимо плашкой
   closeMenu();
-  $('modal-overlay').hidden = false;
-  $('dlg-confirm').focus();
+  doDelete();
 }
 
 function closeDialog() {
@@ -758,6 +796,91 @@ function closeSettings() {
   else showEditor(false);
 }
 
+const KEY_LABELS = {
+  new: 'New note',
+  search: 'Search',
+  pin: 'Pin note',
+  delete: 'Delete note',
+  settings: 'Settings',
+  capture: 'Quick capture, works anywhere',
+};
+const DEFAULT_KEYS = {
+  new: 'Ctrl+N',
+  search: 'Ctrl+F',
+  pin: 'Ctrl+P',
+  delete: 'Ctrl+Delete',
+  settings: 'Ctrl+,',
+  capture: 'Ctrl+Alt+N',
+};
+let capturingKey = '';
+
+function comboOf(e) {
+  const parts = [];
+  if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+  if (e.altKey) parts.push('Alt');
+  if (e.shiftKey) parts.push('Shift');
+  let key = e.key;
+  if (key.length === 1) key = key.toUpperCase();
+  if (key === ' ') key = 'Space';
+  if (['Control', 'Alt', 'Shift', 'Meta'].includes(key)) return '';
+  parts.push(key);
+  return parts.join('+');
+}
+
+function renderKeys() {
+  const box = $('keys-list');
+  if (!box) return;
+  if (!settings.keys) settings.keys = { ...DEFAULT_KEYS };
+  box.innerHTML = '';
+  for (const [action, label] of Object.entries(KEY_LABELS)) {
+    const row = document.createElement('div');
+    row.className = 'set-row key-row';
+    const text = document.createElement('div');
+    text.className = 'set-text';
+    const span = document.createElement('span');
+    span.className = 'set-label';
+    span.textContent = label;
+    text.appendChild(span);
+    const chip = document.createElement('button');
+    chip.className = 'key-chip';
+    chip.textContent = settings.keys[action] || '—';
+    chip.addEventListener('click', () => startKeyCapture(action, chip));
+    row.append(text, chip);
+    box.appendChild(row);
+  }
+}
+
+function startKeyCapture(action, chip) {
+  capturingKey = action;
+  chip.classList.add('capturing');
+  chip.textContent = 'Press keys…';
+  const onKey = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      document.removeEventListener('keydown', onKey, true);
+      capturingKey = '';
+      chip.classList.remove('capturing');
+      renderKeys();
+      return;
+    }
+    const combo = comboOf(e);
+    if (!combo) return; // модификатор сам по себе — ждём дальше
+    document.removeEventListener('keydown', onKey, true);
+    capturingKey = '';
+    chip.classList.remove('capturing');
+    const taken = Object.entries(settings.keys).find(([a, k]) => k === combo && a !== action);
+    if (taken) {
+      $('settings-error').textContent = `${combo} is already used for ${KEY_LABELS[taken[0]] || taken[0]}`;
+      renderKeys();
+      return;
+    }
+    $('settings-error').textContent = '';
+    saveSettings({ keys: { ...settings.keys, [action]: combo } });
+  };
+  document.addEventListener('keydown', onKey, true);
+}
+
 function renderSettings() {
   const order = ['dark', 'light', 'system'];
   $('seg-theme').style.setProperty('--i', String(Math.max(0, order.indexOf(settings.theme))));
@@ -766,6 +889,8 @@ function renderSettings() {
     b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
   });
   $('sw-confirm').setAttribute('aria-checked', String(settings.confirm_close));
+  $('sw-tray').setAttribute('aria-checked', String(!!settings.close_to_tray));
+  renderKeys();
   $('sw-autostart').setAttribute('aria-checked', String(settings.autostart));
   $('tg-state').textContent = tgConnected
     ? t('tg.state.connected', { n: plural(tgNotes.length, 'tg.count') })
@@ -787,7 +912,8 @@ async function saveSettings(patch) {
   } catch (e) {
     $('settings-error').textContent = String(e);
     try {
-      settings = await invoke('get_settings'); // back to what is really stored
+      settings = await invoke('get_settings');
+    if (!settings.keys) settings.keys = { ...DEFAULT_KEYS };   // старый settings.json без полей // back to what is really stored
       if (patch.theme) applyTheme(settings.theme);
     } catch (_) {}
   }
@@ -846,6 +972,8 @@ window.addEventListener('blur', () => {
 });
 $('sw-confirm').addEventListener('click', () => saveSettings({ confirm_close: !settings.confirm_close }));
 $('sw-autostart').addEventListener('click', () => saveSettings({ autostart: !settings.autostart }));
+$('sw-tray').addEventListener('click', () => saveSettings({ close_to_tray: !settings.close_to_tray }));
+$('keys-reset').addEventListener('click', () => saveSettings({ keys: { ...DEFAULT_KEYS } }));
 $('set-proxy').addEventListener('change', (e) => saveSettings({ proxy: e.target.value }));
 $('tg-off').addEventListener('click', () => tgDisconnect());
 
@@ -1094,27 +1222,37 @@ document.addEventListener('keydown', (e) => {
     closeSettings();
     return;
   }
-  if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+  const combo = comboOf(e);
+  const action = Object.entries(settings.keys || {}).find(([, k]) => k === combo)?.[0] || '';
+
+  if (action === 'settings') {
     e.preventDefault();
     if (settingsOpen) closeSettings();
     else openSettings();
     return;
   }
+  if (capturingKey) return;
 
   const inField =
     document.activeElement === $('note-title') ||
     document.activeElement === $('note-body') ||
     document.activeElement === $('search');
 
-  if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyN' || e.code === 'KeyT')) {
+  if (action === 'new' || (e.ctrlKey && e.code === 'KeyT')) {
     e.preventDefault();
     newNote();
   } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyW') {
     e.preventDefault();
     quitNow();
-  } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF') {
+  } else if (action === 'search') {
     e.preventDefault();
     $('search').focus();
+  } else if (action === 'pin' && currentId) {
+    e.preventDefault();
+    togglePin();
+  } else if (action === 'delete' && currentId) {
+    e.preventDefault();
+    doDelete();
   } else if (!inField && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     const arr = filteredNotes();
     if (!arr.length) return;
@@ -1126,6 +1264,26 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+/* tray and the quick capture window live outside this page: they talk through events */
+async function listenExternal() {
+  const ev = window.__TAURI__ && window.__TAURI__.event;
+  if (!ev || !ev.listen) return;
+  await ev.listen('tray:new', () => newNote());
+  await ev.listen('tray:settings', () => openSettings());
+  await ev.listen('notes:changed', async () => {
+    try {
+      notes = await invoke('list_notes');
+      renderList();
+      if (currentId && !noteById(currentId)) {
+        currentId = null;
+        showEditor(false);
+        updateButtons();
+      }
+    } catch (_) {}
+  });
+}
+listenExternal();
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushSave();

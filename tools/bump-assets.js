@@ -7,10 +7,15 @@ const crypto = require('crypto');
 
 const UI = path.join(__dirname, '..', 'ui');
 const HTML = path.join(UI, 'index.html');
-const ASSETS = ['styles.css', 'theme-boot.js', 'i18n.js', 'editor.js', 'main.js'];
+const ASSETS = ['styles.css', 'theme-boot.js', 'i18n.js', 'editor.js', 'main.js', 'capture.js'];
 
-let html = fs.readFileSync(HTML, 'utf8');
 let changed = 0;
+
+for (const page of ['index.html', 'capture.html']) {
+const file = path.join(UI, page);
+if (!fs.existsSync(file)) continue;
+let html = fs.readFileSync(file, 'utf8');
+const before = html;
 
 for (const name of ASSETS) {
   const file = path.join(UI, name);
@@ -26,8 +31,10 @@ for (const name of ASSETS) {
     html = html.replace(new RegExp(name + '(?=["\'])', 'g'), `${name}?v=${hash}`);
     changed += 1;
   }
-  console.log(`${name.padEnd(14)} ${hash}`);
+  console.log(`${page.padEnd(13)} ${name.padEnd(14)} ${hash}`);
 }
 
-fs.writeFileSync(HTML, html);
-console.log(changed ? `обновлено ссылок: ${changed}` : 'ссылки уже актуальны');
+if (html !== before) changed += 1;
+fs.writeFileSync(file, html);
+}
+console.log(changed ? `обновлено страниц: ${changed}` : 'ссылки уже актуальны');

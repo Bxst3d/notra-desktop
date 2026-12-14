@@ -22,6 +22,10 @@ pub struct Settings {
     pub autostart: bool,
     /// proxy for Telegram, e.g. socks5://127.0.0.1:10808; empty = picked automatically
     pub proxy: String,
+    /// the close button hides the window instead of quitting
+    pub close_to_tray: bool,
+    /// action -> key combination, e.g. "delete" -> "Ctrl+Delete"
+    pub keys: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -31,8 +35,24 @@ impl Default for Settings {
             confirm_close: true,
             autostart: false,
             proxy: String::new(),
+            close_to_tray: false,
+            keys: default_keys(),
         }
     }
+}
+
+pub fn default_keys() -> std::collections::BTreeMap<String, String> {
+    [
+        ("new", "Ctrl+N"),
+        ("search", "Ctrl+F"),
+        ("pin", "Ctrl+P"),
+        ("delete", "Ctrl+Delete"),
+        ("capture", "Ctrl+Alt+N"),
+        ("settings", "Ctrl+,"),
+    ]
+    .into_iter()
+    .map(|(a, k)| (a.to_string(), k.to_string()))
+    .collect()
 }
 
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -64,7 +84,7 @@ pub fn get_settings() -> Settings {
 }
 
 #[tauri::command]
-pub fn set_settings(mut s: Settings) -> Result<Settings, String> {
+pub fn set_settings(app: tauri::AppHandle, mut s: Settings) -> Result<Settings, String> {
     if !matches!(s.theme.as_str(), "dark" | "light" | "system") {
         return Err("Неизвестная тема".into());
     }
@@ -73,6 +93,7 @@ pub fn set_settings(mut s: Settings) -> Result<Settings, String> {
     let data = serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?;
     crate::fsutil::write_atomic(PATH.get().unwrap(), &data).map_err(|e| e.to_string())?;
     *CURRENT.get().unwrap().lock().unwrap() = s.clone();
+    crate::apply_shortcuts(&app);
     Ok(s)
 }
 

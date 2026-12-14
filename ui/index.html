@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>notra</title>
   <script src="theme-boot.js?v=6c6ed5ec"></script>
-  <link rel="stylesheet" href="styles.css?v=874dca12">
+  <link rel="stylesheet" href="styles.css?v=ceedc67a">
 </head>
 <body>
   <header id="titlebar" data-tauri-drag-region>
@@ -110,6 +110,20 @@
             <div class="set-text"><span class="set-label" data-i18n="set.autostart">Запускать вместе с Windows</span></div>
             <button class="switch" id="sw-autostart" role="switch" aria-checked="false" aria-label="Запускать вместе с Windows" data-i18n-aria="set.autostart"></button>
           </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-label">Close to tray</span>
+              <span class="set-sub">The close button hides the window; quit from the tray menu</span>
+            </div>
+            <button class="switch" id="sw-tray" role="switch" aria-checked="false" aria-label="Close to tray"></button>
+          </div>
+
+          <h2 class="set-group">Shortcuts</h2>
+          <div id="keys-list"></div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-sub">Click a key to change it</span></div>
+            <button class="set-link" id="keys-reset">Reset to defaults</button>
+          </div>
 
           <h2 class="set-group">Telegram</h2>
           <div class="set-row">
@@ -135,6 +149,11 @@
       </div>
     </section>
   </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-text" id="toast-text">Note deleted</span>
+    <button class="toast-action" id="toast-undo">Undo</button>
+  </div>
 
   <div id="tg-overlay" hidden>
     <div class="dialog glass" role="dialog" aria-modal="true" aria-labelledby="tg-title">
@@ -221,7 +240,7 @@
   </div>
 
   <script src="i18n.js?v=baaac661"></script>
-  <script src="editor.js?v=1395888a"></script>
-  <script src="main.js?v=3f57d1a4"></script>
+  <script src="editor.js?v=fb4dd480"></script>
+  <script src="main.js?v=29352a33"></script>
 </body>
 </html>
