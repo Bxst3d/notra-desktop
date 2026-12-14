@@ -20,7 +20,10 @@ async function save() {
   await invoke('quick_note', { body: text });
 }
 
-field.addEventListener('keydown', (e) => {
+// своё меню не нужно, а виндовое в этом окне лишнее
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     save();

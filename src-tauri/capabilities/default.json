@@ -20,6 +20,11 @@
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
     "opener:default",
-    "global-shortcut:default"
+    "global-shortcut:default",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-inner-size",
+    "core:window:allow-scale-factor"
   ]
 }

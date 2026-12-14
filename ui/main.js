@@ -531,13 +531,38 @@ document.addEventListener('contextmenu', (e) => {
   const field = e.target.closest('#note-title, #note-body, #search');
   const item = e.target.closest('.note-item');
   if (field) {
-    const noSel = field.selectionStart === field.selectionEnd;
+    // тело заметки — contenteditable, у него нет selectionStart: работаем с DOM-выделением
+    const rich = field.isContentEditable;
+    const sel = window.getSelection();
+    const noSel = rich ? !sel || sel.isCollapsed : field.selectionStart === field.selectionEnd;
     showMenu(e.clientX, e.clientY, [
       { label: t('ctx.cut'), disabled: noSel, action: () => document.execCommand('cut') },
       { label: t('ctx.copy'), disabled: noSel, action: () => document.execCommand('copy') },
-      { label: t('ctx.paste'), action: () => pasteInto(field) },
+      {
+        label: t('ctx.paste'),
+        action: () => {
+          if (!rich) return pasteInto(field);
+          navigator.clipboard
+            .readText()
+            .then((text) => {
+              if (text) document.execCommand('insertText', false, text.replace(/\s*\n\s*/g, ' '));
+            })
+            .catch(() => {});
+        },
+      },
       { sep: true },
-      { label: t('ctx.selectall'), action: () => field.select() },
+      {
+        label: t('ctx.selectall'),
+        action: () => {
+          if (!rich) return field.select();
+          field.focus();
+          const range = document.createRange();
+          range.selectNodeContents(field);
+          const s2 = window.getSelection();
+          s2.removeAllRanges();
+          s2.addRange(range);
+        },
+      },
     ]);
   } else if (item && item.classList.contains('tg')) {
     const id = Number(item.dataset.tgId);

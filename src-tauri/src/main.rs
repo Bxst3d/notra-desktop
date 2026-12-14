@@ -224,7 +224,8 @@ fn open_capture(app: &AppHandle) {
     .transparent(true)
     .always_on_top(true)
     .skip_taskbar(true)
-    .resizable(false)
+    .resizable(true)
+    .min_inner_size(360.0, 120.0)
     .center()
     .build();
 }
