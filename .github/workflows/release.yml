@@ -30,7 +30,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: notra ${{ github.ref_name }}
-          releaseBody: "Assets: установщик для Windows и portable-версия. Требуется Windows 10/11 x64."
+          releaseBody: "Windows 10/11 x64. The installer is unsigned: SmartScreen will warn, click More info then Run anyway. SHA-256 checksums are in this description."
           releaseDraft: true
           args: --bundles nsis
           uploadUpdaterJson: false

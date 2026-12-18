@@ -6,18 +6,23 @@
   <img src="docs/screenshots/demo.gif" width="760" alt="notra: typing a note, the create menu, search, a Telegram message in the same window">
 </p>
 
+**[Download the latest release](../../releases/latest)** · Windows 10/11 x64 · about 15 MB
+
 **notra** is a notes app for Windows that keeps your own writing and your Telegram Saved Messages in one list. A thought sent to yourself in the messenger ends up next to the ones typed here, so you never have to remember where you put it. The backend is Rust (Tauri 2), the UI runs on the system WebView2, the binary is about 15 MB and starts instantly. Everything stays on disk: no accounts, no cloud, no analytics.
 
 ## Features
 
-- Bold, italic, underline and links on a selection; a line can be turned into a task with a circle that fills and strikes the text through from left to right.
-- Autosave as you type. Unsaved text is written to disk when the app closes, when you switch notes and when the window loses focus.
-- Indent with Tab, Shift+Tab removes the indent. A selection spanning several lines shifts as a whole.
-- Search across titles and text, pinned notes in their own section.
-- Telegram: Saved Messages show up in the list with a short title; the full text opens in the editor. Links, including ones embedded in words, open in the browser. A message can be hidden from the list and stays in Telegram. While a sync is running, the list already shows the cached messages.
-- Themes "Chocolate" (dark) and "Cream" (light), or follow the system.
-- Settings: theme, confirmation on close, start with Windows, proxy for Telegram.
-- Glass context menus and dialogs over Mica.
+- **Checklists.** A line becomes a task: the circle fills from the bottom, the text is struck through left to right. Enter ends the task and starts a plain line below it.
+- **Formatting on a selection:** bold, italic, underline, links. Links open on click; Ctrl+click keeps the caret for editing.
+- **Delete with undo.** `Ctrl+Delete` removes the note at once, a toast at the bottom brings it back within six seconds. No confirmation dialog.
+- **Quick capture.** `Ctrl+Alt+N` from anywhere opens a small field: Enter saves a plain note, Esc closes.
+- **Tray.** The icon shows or hides the window and has a menu: new note, hide, quick capture, settings, quit. "Close to tray" is a setting, off by default.
+- **Shortcuts you can change.** Every action sits in one list in the settings; click a key, press the new combination, a taken one is refused with the name of its owner.
+- **Autosave** as you type, into a temp file and renamed in place: a crash never leaves half a note. Daily backups go to `backups/`, thirty days are kept.
+- **Search** across titles and text; pinned notes sit in their own section.
+- **Telegram Saved Messages** in the same list: cached messages show at once, the network catches up. A message can be hidden and stays in Telegram.
+- **Themes** "Chocolate" and "Cream", or follow the system. Glass menus over Mica.
+- **Indent** with Tab and Shift+Tab; a selection spanning several lines shifts as a whole.
 
 ## Screenshots
 
@@ -32,23 +37,27 @@
   <img src="docs/screenshots/menu.png" width="330" alt="Create menu on right click">
 </p>
 <p align="center">
-  <img src="docs/screenshots/dialog.png" width="420" alt="Delete dialog">
+  <img src="docs/screenshots/toast.png" width="420" alt="Delete with an undo toast">
 </p>
 
 ## Shortcuts
 
+Every key below is changed in Settings → Shortcuts. Defaults:
+
 | Keys | Action |
 |---|---|
-| `Ctrl+N` or `Ctrl+T` | New note |
+| `Ctrl+N` | New note |
 | `Ctrl+F` | Focus the search |
+| `Ctrl+P` | Pin the note |
+| `Ctrl+Delete` | Delete the note, undo from the toast |
 | `Ctrl+,` | Settings |
+| `Ctrl+Alt+N` | Quick capture, works in any app |
+| `Ctrl+B` / `I` / `U` | Bold, italic, underline |
+| `Ctrl+K` | Link on the selection |
 | `Ctrl+W` | Close the app, saving first |
 | `Tab` / `Shift+Tab` | Indent / unindent |
 | `↑` / `↓` | Move through the list |
 | `Esc` | Close a menu, dialog or settings, clear the search |
-| `Enter` in a dialog | Confirm |
-
-The UI is in Russian.
 
 ## Install
 
@@ -101,7 +110,7 @@ cargo tauri build --bundles nsis   # installer, needs tauri-cli
 The interface is tested separately in plain Chromium: a stateful stub stands in for Tauri, so the suite runs without building the app.
 
 ```bash
-node tests/ui.test.js              # 14 checks: list, search, menu, themes, keys, dialogs
+node tests/ui.test.js              # 43 checks: list, search, editor, tasks, capture, shortcuts
 ```
 
 Requires `playwright` (`npm i -g playwright && npx playwright install chromium`).

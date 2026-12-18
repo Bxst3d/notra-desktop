@@ -32,17 +32,7 @@ rollback, blame the CDN, go to sleep`,
   {
     id: '2',
     title: 'css crimes',
-    body: `centering a div took forty minutes
-flexbox works
-grid works
-my brain does not
-
-notes to self:
-- never touch the layout again
-- the z-index is load-bearing
-- 100vh is a lie on mobile
-
-next up: dark mode nobody asked for`,
+    body: `<div>centering a div took forty minutes</div><div>flexbox works, grid works, my brain does not</div><div class="task done"><span class="box"></span><span class="txt">never touch the layout again</span></div><div class="task"><span class="box"></span><span class="txt">the z-index is load-bearing</span></div><div class="task"><span class="box"></span><span class="txt">100vh is a lie on mobile</span></div><div>next up: dark mode nobody asked for</div>`,
     created: 1765490000000,
     updated: 1765510000000,
     pinned: false,
@@ -84,7 +74,7 @@ const TG = [
 function stub(theme) {
   const S = (window.__state = {
     notes: JSON.parse(JSON.stringify(window.__notes)),
-    settings: { theme: window.__theme, confirm_close: true, autostart: false, proxy: '' },
+    settings: { theme: window.__theme, confirm_close: true, autostart: false, proxy: '', close_to_tray: false, keys: { new: 'Ctrl+N', search: 'Ctrl+F', pin: 'Ctrl+P', delete: 'Ctrl+Delete', settings: 'Ctrl+,', capture: 'Ctrl+Alt+N' } },
     tg: JSON.parse(JSON.stringify(window.__tg)),
     calls: [],
     seq: 10,
@@ -114,6 +104,7 @@ function stub(theme) {
             return n ? copy(n) : null;
           }
           case 'delete_note':
+            S.notes = S.notes.filter((x) => x.id !== args.id);
             return null;
           case 'toggle_pin':
             return null;
@@ -138,7 +129,7 @@ function stub(theme) {
         onCloseRequested: async () => () => {},
       }),
     },
-    app: { getVersion: async () => '1.6.0' },
+    app: { getVersion: async () => '1.7.0' },
   };
 }
 
@@ -185,8 +176,14 @@ async function shot(browser, name, theme, act) {
     await p.waitForSelector('.ctx-menu');
   });
 
-  await shot(browser, 'dialog.png', 'dark', async (p) => {
+  await shot(browser, 'toast.png', 'dark', async (p) => {
     await p.click('#btn-delete');
+    await p.waitForTimeout(450);
+  });
+
+  await shot(browser, 'tasks.png', 'dark', async (p) => {
+    await p.click('.note-item[data-id="2"]');
+    await p.waitForTimeout(200);
   });
 
   await browser.close();

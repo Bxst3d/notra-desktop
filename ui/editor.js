@@ -178,7 +178,14 @@ const Editor = (() => {
     if (!/<[a-z][\s\S]*>/i.test(html)) return html;
     const box = document.createElement('div');
     box.innerHTML = html;
-    return box.innerText.replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
+    // у отдельного узла нет раскладки, поэтому innerText склеивает блоки: режем по строкам сами
+    const parts = [];
+    for (const node of box.childNodes) {
+      if (node.nodeType === 3) parts.push(node.nodeValue);
+      else if (node.nodeName === 'BR') parts.push('\n');
+      else parts.push(node.textContent + '\n');
+    }
+    return parts.join('').replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
   }
 
   const bubble = () => document.getElementById('fmt-bar');

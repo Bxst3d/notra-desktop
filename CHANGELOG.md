@@ -2,6 +2,17 @@
 
 Notable changes, newest first. Versions follow the app version in `src-tauri/tauri.conf.json`.
 
+## 1.7.0 — 2026-12-19
+
+- Checklists: a line turns into a task, the circle fills from the bottom, the text is struck through left to right. Enter ends the task and starts a plain line; an empty circle cannot be ticked, a task cannot be nested or have text typed before the circle.
+- Formatting bar on a selection: bold, italic, underline, links. A link opens on click. Toggling a format off keeps the bar and the selection.
+- Delete without a dialog: `Ctrl+Delete`, a toast at the bottom with Undo for six seconds.
+- Tray icon with a menu, "Close to tray" setting, and a quick capture window on `Ctrl+Alt+N`.
+- Shortcuts are configurable from Settings → Shortcuts.
+- Daily backups to `backups/`, thirty days kept.
+- Link previews in the list no longer glue lines together.
+- Interface tests grew to 43 checks, mutation run to 31.
+
 ## 1.6.0 — 2026-12-13
 
 - Interface is in English. The Russian dictionary is still in `ui/i18n.js`, waiting for a language switch.
