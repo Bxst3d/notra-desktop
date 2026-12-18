@@ -5,7 +5,7 @@
   "identifier": "app.notra.desktop",
   "build": {
     "frontendDist": "../ui",
-    "beforeBuildCommand": "node ../tools/bump-assets.js"
+    "beforeBuildCommand": "node tools/bump-assets.js"
   },
   "app": {
     "withGlobalTauri": true,
